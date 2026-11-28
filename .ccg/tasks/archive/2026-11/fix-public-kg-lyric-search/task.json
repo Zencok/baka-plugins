@@ -1,12 +1,12 @@
 {
   "id": "fix-public-kg-lyric-search",
   "title": "Fix public KG lyric search retrieval failure from physical-device evidence",
-  "status": "in_progress",
+  "status": "completed",
   "complexity": "L",
   "risk": "high",
   "domain": "plugins",
-  "currentPhase": "review",
-  "nextAction": "Create signed atomic commit, archive and push verified lyric fix",
+  "currentPhase": "completed",
+  "nextAction": "Archived; signed lyric fix commit 2dc5d42 ready for authorized push",
   "createdAt": "2026-11-28T12:24:17.027563+00:00",
   "branch": "main"
 }
