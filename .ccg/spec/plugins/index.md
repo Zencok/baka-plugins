@@ -21,3 +21,7 @@ Normalize CRLF to LF before comparing generated helper bodies with checked-out t
 - Use the shared integer count validator; preserve explicit zero and leave absent/invalid totals unknown. Do not substitute result-page totals, preview lengths, video duration or artist song totals.
 - Migu signed album search currently returns `publishDate` but no track count; Bilibili album search aliases video search without a guaranteed multipart count. Avoid per-result detail fanout or invented counts.
 - Public V1 and maintained V2 templates are separate sources: update both explicitly, never regenerate live V2 using the draft converter.
+
+## Plugin release numbering
+
+Changed plugin releases follow the user's decimal carry convention: `1.0.9` becomes `1.1.0`, and `1.1.9` becomes `1.2.0`. Keep manifest, catalog, documentation and version assertions synchronized.

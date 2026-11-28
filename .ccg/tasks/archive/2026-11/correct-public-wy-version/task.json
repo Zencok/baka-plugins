@@ -1,0 +1,12 @@
+{
+  "id": "correct-public-wy-version",
+  "title": "Apply decimal carry to public NetEase V1 release",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Archived; public NetEase V1 release is 1.2.0",
+  "createdAt": "2026-11-28T17:01:18.848Z",
+  "branch": "main"
+}
