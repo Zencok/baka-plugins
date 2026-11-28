@@ -855,7 +855,7 @@ async function getMusicInfoRaw(hash) {
     };
 
     const res = await axios_1.default.post(
-      'http://gateway.kugou.com/v3/album_audio/audio',
+      'https://gateway.kugou.com/v3/album_audio/audio',
       data,
       {
         headers: {
@@ -2425,7 +2425,7 @@ async function getMusicComments(musicItem, page = 1, request = {}) {
     const params = "appid=1005&clienttime=" + Date.now() + "&clienttoken=0&clientver=11409&code=fc4be23b4e972707f36b8a828a93ba8a&dfid=0&extdata=" + encodeURIComponent(hash) + "&kugouid=0&mid=16249512204336365674023395779019&mixsongid=" + encodeURIComponent(resId) + "&p=" + page + "&pagesize=" + pageSize + "&uuid=0&ver=10";
     url = "https://gateway.kugou.com/mcomment/r/v1/rank/" + (sort === "hot" ? "topliked" : "newest") + "?" + params + "&signature=" + signatureParams(params, "android");
   }
-  const res = await axios_1.default.get(url, { headers: { "User-Agent": root ? "Android712-AndroidPhone-8983-18-0-COMMENT-wifi" : "Mozilla/5.0", "x-router": "m.comment.service.kugou.com" }, timeout: 15000 });
+  const res = await axios_1.default.get(url, { headers: { "User-Agent": root ? "Android712-AndroidPhone-8983-18-0-COMMENT-wifi" : "Mozilla/5.0", ...(root ? { "x-router": "comment.service.kugou.com" } : {}) }, timeout: 15000 });
   if ((res.data?.err_code != null && res.data.err_code !== 0) || !Array.isArray(res.data?.list)) throw new Error("Provider comments request failed");
   const childrenId = root ? request.replyContext.childrenId : String(res.data.childrenid || "");
   function format(item, main = false) {
@@ -2437,8 +2437,10 @@ async function getMusicComments(musicItem, page = 1, request = {}) {
     return main ? commentMeta(result, musicItem, item.reply_num, childrenId, String(resId)) : result;
   }
   const total = commentCount(root ? res.data.comments_num : res.data.count);
+  if (res.data.list.length === 0 && total != null && total > (page - 1) * pageSize)
+    throw new Error("评论暂时加载失败，请重试");
   return finish({ data: res.data.list.map(item => format(item, !root)), total,
-    isEnd: res.data.list.length < pageSize || (total != null && page * pageSize >= total) });
+    isEnd: res.data.list.length === 0 || (total != null ? page * pageSize >= total : res.data.list.length < pageSize) });
 
 }
 
@@ -2477,7 +2479,7 @@ module.exports = {
   userVariables: [{key:"kg_user_id",name:"用户 ID",hint:"在 LyraMesh /connect 选择酷狗登录并复制连接码，用于个人每日推荐。"}],
   getHotSearch,
   platform: "酷狗音乐",
-  version: "1.3.8",
+  version: "1.3.9",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,

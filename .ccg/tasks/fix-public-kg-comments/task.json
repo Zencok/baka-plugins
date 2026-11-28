@@ -1,0 +1,12 @@
+{
+  "id": "fix-public-kg-comments",
+  "title": "Restore public Kugou hot/latest comments and replies",
+  "status": "in_progress",
+  "complexity": "L",
+  "risk": "high",
+  "domain": "plugins",
+  "currentPhase": "review",
+  "nextAction": "Finish local review, sign scoped commit, archive and push",
+  "createdAt": "2026-11-28T12:37:41.566441+00:00",
+  "branch": "main"
+}
