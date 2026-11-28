@@ -10,3 +10,7 @@
 - Regression tests must exercise real request construction, metadata and signature functions plus the native HTTP SDK. Mapping-only tests with identity/signature overrides cannot prove the transport works. HTTP200 text or malformed business responses must remain errors.
 
 Evidence: archived November2026 public KG comment task; private upstream bodies are excluded from Git.
+
+## Static source-parity checks
+
+Normalize CRLF to LF before comparing generated helper bodies with checked-out templates. Git autocrlf can produce different working-tree line endings for otherwise identical tracked content. Keep actual helper content/behavior assertions intact; do not rewrite runtime providers merely to satisfy checkout-specific bytes.

@@ -188,10 +188,11 @@ test("pin-only and empty categories terminate in one page without losing pin met
 });
 
 test("draft paging helper and maintained providers share the tag adapter without changing chart flattening", () => {
-  const template = fs.readFileSync(path.join(root, "plugins/v2/paging.txt"), "utf8");
+  // Git may check out the template and provider files with different line endings.
+  const template = fs.readFileSync(path.join(root, "plugins/v2/paging.txt"), "utf8").replace(/\r\n/g, "\n");
   const helper = template.slice(template.indexOf("function tagResult("), template.indexOf("function dailyResult("));
   for (const id of ids) {
-    const source = fs.readFileSync(path.join(root, "plugins/v2", id + ".js"), "utf8");
+    const source = fs.readFileSync(path.join(root, "plugins/v2", id + ".js"), "utf8").replace(/\r\n/g, "\n");
     assert.ok(source.includes(helper), id);
     assert.match(source, /charts: async \(request, sdk\) => sliceResult/);
     assert.match(source, /playlistTags: async \(request, sdk\) => tagResult/);
