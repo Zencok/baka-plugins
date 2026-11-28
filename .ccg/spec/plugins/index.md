@@ -25,3 +25,7 @@ Normalize CRLF to LF before comparing generated helper bodies with checked-out t
 ## Plugin release numbering
 
 Changed plugin releases follow the user's decimal carry convention: `1.0.9` becomes `1.1.0`, and `1.1.9` becomes `1.2.0`. Keep manifest, catalog, documentation and version assertions synchronized.
+
+## Kuwo artist images
+
+- Artist search `hts_PICPATH` can be a relative size/path such as `120/s4s56/58/291211030.jpg`; normalize it through `artistPicShort2Long` before returning `avatar`. Verified the resulting HTTPS starheads/500 JPEG with a real GET. Keep V1 and V2 exported-search regression coverage.

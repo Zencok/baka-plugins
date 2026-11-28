@@ -1,0 +1,1 @@
+Resolve native Kuwo artist-search relative hts_PICPATH using the existing artist image helper. Preserve artist identities, counts and pagination. Update V1 and maintained V2 separately; verify exported APIs and live upstream image response. External Claude prohibited.
