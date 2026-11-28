@@ -1,0 +1,12 @@
+{
+  "title": "确认服务器部署命令与必要配置",
+  "nextAction": "已核实部署命令、PORT 与 BASE_URL，答复用户",
+  "complexity": "S",
+  "currentPhase": "completed",
+  "id": "server-deployment-guidance",
+  "domain": "deployment",
+  "risk": "low",
+  "status": "completed",
+  "branch": "main",
+  "createdAt": "2026-11-28T16:17:55.9773214Z"
+}
