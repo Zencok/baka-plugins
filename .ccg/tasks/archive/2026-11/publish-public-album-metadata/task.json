@@ -1,0 +1,18 @@
+{
+  "createdAt": "2026-11-28T17:17:28.9713758Z",
+  "branch": "main",
+  "title": "Push public plugin album metadata and verify production",
+  "risk": "medium",
+  "status": "completed",
+  "domain": "deployment",
+  "currentPhase": "completed",
+  "nextAction": "Primary deployment verified; Netlify backup remains blocked by unavailable credentials and prior no-investigation boundary",
+  "id": "publish-public-album-metadata",
+  "complexity": "M",
+  "implementationCommits": [
+    "4271665",
+    "2196329",
+    "9a91d6a"
+  ],
+  "netlifyBackupDeployed": false
+}
