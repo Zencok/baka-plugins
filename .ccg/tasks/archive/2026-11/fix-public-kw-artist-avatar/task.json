@@ -1,0 +1,12 @@
+{
+  "id": "fix-public-kw-artist-avatar",
+  "title": "Restore public Kuwo artist search avatars",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Archive and publish authorized public plugin release",
+  "createdAt": "2026-11-28T17:37:50.536569+00:00",
+  "branch": "main"
+}

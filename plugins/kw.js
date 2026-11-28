@@ -365,7 +365,7 @@ function formatAlbumItem(_) {
 function formatArtistItem(_) {
   return {
     id: _.ARTISTID,
-    avatar: _.hts_PICPATH,
+    avatar: artistPicShort2Long(_.hts_PICPATH),
     name: he.decode(_.ARTIST || ""),
     artistId: _.ARTISTID,
     description: he.decode(_.desc || ""),
@@ -1999,7 +1999,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.3",
+  version: "1.2.4",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

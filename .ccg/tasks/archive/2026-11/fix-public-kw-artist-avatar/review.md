@@ -1,0 +1,8 @@
+# Local review and validation
+
+- Native HTTP artist search on 2026-11-29 returned BASEPICPATH http://img1.kuwo.cn/star/starheads/ and artist336 hts_PICPATH 120/s4s56/58/291211030.jpg. Existing mapper passed this relative string directly, so image loaders could not resolve it.
+- V1 and maintained V2 independently reuse artistPicShort2Long; generated URL https://img1.kuwo.cn/star/starheads/500/s4s56/58/291211030.jpg returned HTTP200 image/jpeg,51663bytes, JPEG signature ffd8ffe0. A second artist query hit transient ECONNRESET; no general availability guarantee is inferred.
+- Public releases V1 1.2.4 / V2 1.0.7; README, web catalog and active version assertions synchronized. No internal plugin or Flutter changes. Existing absolute HTTPS URLs remain intact, absent images remain empty. No per-row requests added.
+- Eight regression tests execute exported V1 search and V2 handlers.search using native-format responses, preserving artist identity/name/songCount and paging while covering relative/absolute/missing/empty pictures. Existing isolated count test now loads the actual image helper dependency.
+- npm test:344tests,312passed,32optional skipped,0failed. With newest local actual v2_probe.exe:344tests,320passed,24optional skipped,0failed. Native inspection/load and native SDK transport tests passed. git diff --check passed. Local diff reviewed; no external Claude invoked under machine-wide prohibition.
+- No device screenshot proof claimed. Production verification follows authorized Git push. Netlify backup deployment remains blocked under prior no-credential-investigation instruction.

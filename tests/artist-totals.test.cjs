@@ -79,7 +79,7 @@ for (const file of kwFiles) optional(file, 'Kuwo totals survive both kinds of pa
 });
 
 for (const file of [...qqFiles, ...kwFiles]) optional(file, 'search artist count has an explicit song meaning', () => {
-  const f = load(file, ['formatArtistItem'], { he: { decode: x => x } });
+  const f = load(file, [...(kwFiles.includes(file) ? ['artistPicShort2Long'] : []), 'formatArtistItem'], { he: { decode: x => x } });
   assert.equal(f.formatArtistItem({ songNum: 603, SONGNUM: 603 }).songCount, 603);
   assert.equal(f.formatArtistItem({ songNum: 0, SONGNUM: 0 }).songCount, 0);
 });

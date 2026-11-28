@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.0.6",
+  version: "1.0.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -739,7 +739,7 @@ function createOperations(sdk) {
   function formatArtistItem(_) {
     return {
       id: _.ARTISTID,
-      avatar: _.hts_PICPATH,
+      avatar: artistPicShort2Long(_.hts_PICPATH),
       name: sdk.text.decodeHtml(_.ARTIST || ""),
       artistId: _.ARTISTID,
       description: sdk.text.decodeHtml(_.desc || ""),
