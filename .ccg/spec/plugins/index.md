@@ -14,3 +14,10 @@ Evidence: archived November2026 public KG comment task; private upstream bodies 
 ## Static source-parity checks
 
 Normalize CRLF to LF before comparing generated helper bodies with checked-out templates. Git autocrlf can produce different working-tree line endings for otherwise identical tracked content. Keep actual helper content/behavior assertions intact; do not rewrite runtime providers merely to satisfy checkout-specific bytes.
+
+## Album search metadata
+
+- Album rows expose authoritative track totals as `worksNum` (Flutter album search does not read artist `songCount`). Public search fields verified 2026-11-29: Kuwo `musiccnt`, QQ desktop `song_count`, NetEase `size`.
+- Use the shared integer count validator; preserve explicit zero and leave absent/invalid totals unknown. Do not substitute result-page totals, preview lengths, video duration or artist song totals.
+- Migu signed album search currently returns `publishDate` but no track count; Bilibili album search aliases video search without a guaranteed multipart count. Avoid per-result detail fanout or invented counts.
+- Public V1 and maintained V2 templates are separate sources: update both explicitly, never regenerate live V2 using the draft converter.

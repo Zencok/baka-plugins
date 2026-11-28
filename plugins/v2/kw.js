@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -731,6 +731,7 @@ function createOperations(sdk) {
       artwork: (_a = _.img) !== null && _a !== void 0 ? _a : artworkShort2Long(_.pic),
       description: sdk.text.decodeHtml(_.info || ""),
       date: _.pub,
+      worksNum: playlistSheetItem({}, _.musiccnt).worksNum,
       artistId: _.artistid,
     };
   }

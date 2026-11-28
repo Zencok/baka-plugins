@@ -254,7 +254,13 @@ function formatAlbumItem(_) {
     title: _.name,
     artwork: _.picUrl,
     description: "",
-    date: dayjs.unix(_.publishTime / 1000).format("YYYY-MM-DD"),
+    worksNum: playlistSheetItem({}, _.size).worksNum,
+    date:
+      typeof _.publishTime === "number" &&
+      Number.isFinite(_.publishTime) &&
+      !Number.isNaN(new Date(_.publishTime).getTime())
+        ? dayjs.unix(_.publishTime / 1000).format("YYYY-MM-DD")
+        : undefined,
   };
 }
 
@@ -1624,7 +1630,7 @@ module.exports = {
   getHotSearch,
   platform: "网易云音乐",
   author: "BakaMusic",
-  version: "1.1.9",
+  version: "1.1.10",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-store",

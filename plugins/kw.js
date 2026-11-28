@@ -357,6 +357,7 @@ function formatAlbumItem(_) {
       (_a = _.img) !== null && _a !== void 0 ? _a : artworkShort2Long(_.pic),
     description: he.decode(_.info || ""),
     date: _.pub,
+    worksNum: playlistSheetItem({}, _.musiccnt).worksNum,
     artistId: _.artistid,
   };
 }
@@ -1998,7 +1999,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.2",
+  version: "1.2.3",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

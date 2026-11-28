@@ -232,6 +232,7 @@ function formatAlbumItem(_) {
         _.albumMID || _.album_mid
       }.jpg`,
     date: _.publicTime || _.pub_time,
+    worksNum: playlistSheetItem({}, _.song_count).worksNum,
     singerID: _.singerID || _.singer_id,
     artist: _.singerName || _.singer_name,
     singerMID: _.singerMID || _.singer_mid,
@@ -1455,7 +1456,7 @@ module.exports = {
   getHotSearch,
   platform: "QQ音乐",
   author: "BakaMusic",
-  version: "1.3.3",
+  version: "1.3.4",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
   primaryKey: ["id", "songmid"],
