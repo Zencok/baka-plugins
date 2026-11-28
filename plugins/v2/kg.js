@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.4",
+  version: "1.0.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1680,7 +1680,7 @@ function createOperations(sdk) {
       const krcResult = await http({
         url: `http://lyrics.kugou.com/download?ver=1&client=pc&id=${lyrdata.id}&accesskey=${lyrdata.accessKey}&fmt=krc&charset=utf8`,
         headers: {
-          "KG-RC": 1,
+          "KG-RC": "1",
           "KG-THash": "expand_search_manager.cpp:852736169:451",
           "User-Agent": "KuGou2012-9020-ExpandSearchManager",
         },
@@ -1707,7 +1707,7 @@ function createOperations(sdk) {
         await http({
           url: `http://lyrics.kugou.com/download?ver=1&client=pc&id=${lyrdata.id}&accesskey=${lyrdata.accessKey}&fmt=lrc&charset=utf8`,
           headers: {
-            "KG-RC": 1,
+            "KG-RC": "1",
             "KG-THash": "expand_search_manager.cpp:852736169:451",
             "User-Agent": "KuGou2012-9020-ExpandSearchManager",
           },
@@ -1733,7 +1733,7 @@ function createOperations(sdk) {
       await http({
         url: `http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${musicItem.title}&hash=${musicItem.id}&timelength=${musicItem.duration}`,
         headers: {
-          "KG-RC": 1,
+          "KG-RC": "1",
           "KG-THash": "expand_search_manager.cpp:852736169:451",
           "User-Agent": "KuGou2012-9020-ExpandSearchManager",
         },
