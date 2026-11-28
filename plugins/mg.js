@@ -995,7 +995,7 @@ async function searchAlbum(query, page) {
         artist: formatSingerName(item.singers) || (item.singer ? (Array.isArray(item.singer) ? item.singer.map(s => s.name).join(', ') : item.singer) : ''),
         singer: item.singers || item.singer,
         description: item.albumIntro || item.intro,
-        worksNum: item.songNum || item.songCount || item.fullSongTotal,
+        worksNum: playlistSheetItem({}, item.songNum, item.songCount, item.fullSongTotal).worksNum,
       });
     });
 
@@ -2715,7 +2715,7 @@ module.exports = {
   getHotSearch,
   platform: "咪咕音乐",
   author: "BakaMusic",
-  version: "1.3.6",
+  version: "1.3.7",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: "https://music.cwo.cc.cd/plugins/mg.js",
   cacheControl: "no-cache",

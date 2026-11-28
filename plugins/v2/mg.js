@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "mg.v1",
   id: "cc.baka.mg",
   name: "咪咕音乐",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1421,7 +1421,7 @@ function createOperations(sdk) {
               : ""),
           singer: item.singers || item.singer,
           description: item.albumIntro || item.intro,
-          worksNum: item.songNum || item.songCount || item.fullSongTotal,
+          worksNum: playlistSheetItem({}, item.songNum, item.songCount, item.fullSongTotal).worksNum,
         });
       });
 

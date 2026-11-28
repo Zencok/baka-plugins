@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.3",
+  version: "1.0.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -584,6 +584,7 @@ function createOperations(sdk) {
         _.albumPic ||
         `https://y.gtimg.cn/music/photo_new/T002R800x800M000${_.albumMID || _.album_mid}.jpg`,
       date: _.publicTime || _.pub_time,
+      worksNum: playlistSheetItem({}, _.song_count).worksNum,
       singerID: _.singerID || _.singer_id,
       artist: _.singerName || _.singer_name,
       singerMID: _.singerMID || _.singer_mid,

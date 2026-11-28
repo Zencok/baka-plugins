@@ -1,0 +1,12 @@
+{
+  "id": "fix-public-album-search",
+  "title": "Preserve public album search counts and dates",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Archived; update installed public plugins to receive metadata fix",
+  "createdAt": "2026-11-29T00:00:00Z",
+  "branch": "main"
+}

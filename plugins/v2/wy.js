@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.4",
+  version: "1.0.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -597,7 +597,13 @@ function createOperations(sdk) {
       title: _.name,
       artwork: _.picUrl,
       description: "",
-      date: new Date((_.publishTime / 1000) * 1000).toISOString().slice(0, 10),
+      worksNum: playlistSheetItem({}, _.size).worksNum,
+      date:
+        typeof _.publishTime === "number" &&
+        Number.isFinite(_.publishTime) &&
+        !Number.isNaN(new Date(_.publishTime).getTime())
+          ? new Date(_.publishTime).toISOString().slice(0, 10)
+          : undefined,
     };
   }
 

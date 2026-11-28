@@ -336,3 +336,26 @@ test("public media resolution keeps WY/QQ quality guards, KG quality hashes and 
     "flac",
   );
 });
+
+test('public V2 album handlers preserve search count/date through SDK HTTP and pageResult', async () => {
+  for (const id of ['qq', 'wy', 'kw']) {
+    const calls = [];
+    const row = { id: 1, albumid: 1, albumID: 1, name: 'Album', albumName: 'Album',
+      artist: { name: 'Singer' }, img: 'cover', musiccnt: '12', song_count: 12,
+      size: 12, pub: '2005-11-01', publicTime: '2005-11-01', publishTime: Date.UTC(2005, 10, 1) };
+    const host = sdk(request => {
+      calls.push(request);
+      if (id === 'qq') return { req_1: { data: { meta: { sum: 40 }, body: { album: { list: [row] } } } } };
+      if (id === 'wy') return { result: { albumCount: 40, albums: [row] } };
+      return { PN: 0, RN: 20, TOTAL: 40, albumlist: [row] };
+    });
+    // Encryption is independently covered; keep the actual search HTTP,
+    // response mapper, exported handler and pageResult in this regression.
+    const plugin = load(id, id === 'wy' ? { getParamsAndEnc: x => ({ params: x, encSecKey: 'fixture' }) } : {});
+    const result = await plugin.handlers.search({ query: 'Album', kind: 'album', limit: 20 }, host);
+    assert.equal(calls.length, 1, id);
+    assert.equal(result.items[0].worksNum, 12, id);
+    assert.equal(result.items[0].date, '2005-11-01', id);
+    assert.ok(result.nextCursor, id);
+  }
+});
