@@ -1630,7 +1630,7 @@ module.exports = {
   getHotSearch,
   platform: "网易云音乐",
   author: "BakaMusic",
-  version: "1.1.10",
+  version: "1.2.0",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-store",
