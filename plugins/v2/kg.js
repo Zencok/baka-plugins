@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1308,7 +1308,7 @@ function createOperations(sdk) {
         data: [{ hash }],
       };
 
-      const res = await httpPost("http://gateway.kugou.com/v3/album_audio/audio", data, {
+      const res = await httpPost("https://gateway.kugou.com/v3/album_audio/audio", data, {
         headers: {
           "KG-THash": "13a3164",
           "KG-RC": "1",
@@ -2891,7 +2891,7 @@ function createOperations(sdk) {
       const params = "appid=1005&clienttime=" + Date.now() + "&clienttoken=0&clientver=11409&code=fc4be23b4e972707f36b8a828a93ba8a&dfid=0&extdata=" + encodeURIComponent(hash) + "&kugouid=0&mid=16249512204336365674023395779019&mixsongid=" + encodeURIComponent(resId) + "&p=" + page + "&pagesize=" + pageSize + "&uuid=0&ver=10";
       url = "https://gateway.kugou.com/mcomment/r/v1/rank/" + (sort === "hot" ? "topliked" : "newest") + "?" + params + "&signature=" + signatureParams(params, "android");
     }
-    const res = await httpGet(url, { headers: { "User-Agent": root ? "Android712-AndroidPhone-8983-18-0-COMMENT-wifi" : "Mozilla/5.0", "x-router": "m.comment.service.kugou.com" }, timeout: 15000 });
+    const res = await httpGet(url, { headers: { "User-Agent": root ? "Android712-AndroidPhone-8983-18-0-COMMENT-wifi" : "Mozilla/5.0", ...(root ? { "x-router": "comment.service.kugou.com" } : {}) }, timeout: 15000 });
     if ((res.data?.err_code != null && res.data.err_code !== 0) || !Array.isArray(res.data?.list)) throw new Error("Provider comments request failed");
     const childrenId = root ? request.replyContext.childrenId : String(res.data.childrenid || "");
     function format(item, main = false) {
@@ -2903,8 +2903,10 @@ function createOperations(sdk) {
       return main ? commentMeta(result, musicItem, item.reply_num, childrenId, String(resId)) : result;
     }
     const total = commentCount(root ? res.data.comments_num : res.data.count);
+    if (res.data.list.length === 0 && total != null && total > (page - 1) * pageSize)
+      throw new Error("评论暂时加载失败，请重试");
     return finish({ data: res.data.list.map(item => format(item, !root)), total,
-      isEnd: res.data.list.length < pageSize || (total != null && page * pageSize >= total) });
+      isEnd: res.data.list.length === 0 || (total != null ? page * pageSize >= total : res.data.list.length < pageSize) });
 
   }
 
