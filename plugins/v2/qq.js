@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.6",
+  version: "1.0.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -175,6 +175,32 @@ function dailyResult(result, request) {
 }
 
 
+function commentImages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(image => {
+    if (!image || typeof image !== "object") return [];
+    const url = commentImageUrl(image.url);
+    if (!url) return [];
+    const result = { url };
+    const thumbnailUrl = commentImageUrl(image.thumbnailUrl);
+    if (thumbnailUrl) result.thumbnailUrl = thumbnailUrl;
+    for (const key of ["width", "height"]) {
+      const size = image[key];
+      if ((typeof size === "number" || typeof size === "string") && String(size).trim() &&
+          Number.isSafeInteger(Number(size)) && Number(size) > 0) result[key] = Number(size);
+    }
+    return [result];
+  });
+}
+function commentImageUrl(value) {
+  if (typeof value !== "string") return "";
+  const url = value.trim().replace(/^\/\//, "https://");
+  return /^https?:\/\/(?:\[[0-9a-f:]+\]|[^/?#\s:@]+)(?::\d+)?(?:[/?#][^\s]*)?$/i.test(url) ? url : "";
+}
+function qqCommentImages(item) {
+  const size = typeof item.PicSize === "string" ? item.PicSize.match(/^(\d+)x(\d+)$/) : null;
+  return commentImages([{ url: item.Pic, width: size?.[1], height: size?.[2] }]);
+}
 function commentSort(value) {
   if (value == null || value === "hot") return "hot";
   if (value === "latest" || value === "new" || value === "newest") return "latest";
@@ -1707,7 +1733,7 @@ function createOperations(sdk) {
     if (!Array.isArray(data?.Comments)) throw new Error("Provider returned malformed comments");
     function format(item, main = false) {
       const result = { id: String(item.CmId), nickName: item.Nick || "", avatar: item.Avatar,
-        comment: item.Content || "", like: item.PraiseNum || 0, createAt: Number(item.PubTime) > 0 ? Number(item.PubTime) * 1000 : null,
+        comment: item.Content || "", images: qqCommentImages(item), like: item.PraiseNum || 0, createAt: Number(item.PubTime) > 0 ? Number(item.PubTime) * 1000 : null,
         replies: (item.SubComments || []).map(value => format(value)) };
       if (Array.isArray(item.RepliedComments) && item.RepliedComments.length) result.quote = format(item.RepliedComments[0]);
       return main ? commentMeta(result, musicItem, item.ReplyCnt ?? item.SubCommentCount) : result;

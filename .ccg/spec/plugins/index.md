@@ -11,6 +11,13 @@
 
 Evidence: archived November2026 public KG comment task; private upstream bodies are excluded from Git.
 
+## Public comment image attachments
+
+- Observed original fields (November 29, 2026): KG `images[].url/width/height`; QQ `Pic` URL and `PicSize` string `972x1296`; KW percent-encoded `bpic` original and `mpic` thumbnail; Bilibili `content.pictures[].img_src/img_width/img_height`. Convert to `images:[{url,thumbnailUrl?,width?,height?}]` recursively in the existing comment/reply/quote mappers. Do not invent fields for unobserved providers. Never include KG `localPath` or other device metadata.
+- Decode KW URL strings once. Preserve HTTP when the CDN requires it; HTTPS for the observed KG/KW HTTP image hosts can fail certificate validation. An available KW thumbnail does not prove its original is available.
+- Bilibili `top_replies` can carry actual pictured comments absent from `replies`. Include deduplicated pins only on the first native page, retaining native ordinary-list continuation. V2 can locally slice the combined first page beyond the usual20 rows; test the last ordinary row and avoid repeating pins on later native pages.
+- WY `contentResource.resourceType=1014` is observed m4a audio. User decorations, emoji dictionaries and video covers are not image attachments. No image attachment shape was observed in the sampled public MG responses. Missing samples are a verification limitation, not a claim of permanent platform incapability.
+
 ## Source-specific V2 Apple integration
 
 - Shared source `plugins` mappings also drive V1. Add V2-only platforms through a

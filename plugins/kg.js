@@ -2346,6 +2346,28 @@ async function getTopListDetail(topListItem, page) {
 
 
 
+function commentImages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(image => {
+    if (!image || typeof image !== "object") return [];
+    const url = commentImageUrl(image.url);
+    if (!url) return [];
+    const result = { url };
+    const thumbnailUrl = commentImageUrl(image.thumbnailUrl);
+    if (thumbnailUrl) result.thumbnailUrl = thumbnailUrl;
+    for (const key of ["width", "height"]) {
+      const size = image[key];
+      if ((typeof size === "number" || typeof size === "string") && String(size).trim() &&
+          Number.isSafeInteger(Number(size)) && Number(size) > 0) result[key] = Number(size);
+    }
+    return [result];
+  });
+}
+function commentImageUrl(value) {
+  if (typeof value !== "string") return "";
+  const url = value.trim().replace(/^\/\//, "https://");
+  return /^https?:\/\/(?:\[[0-9a-f:]+\]|[^/?#\s:@]+)(?::\d+)?(?:[/?#][^\s]*)?$/i.test(url) ? url : "";
+}
 function commentSort(value) {
   if (value == null || value === "hot") return "hot";
   if (value === "latest" || value === "new" || value === "newest") return "latest";
@@ -2430,9 +2452,9 @@ async function getMusicComments(musicItem, page = 1, request = {}) {
   const childrenId = root ? request.replyContext.childrenId : String(res.data.childrenid || "");
   function format(item, main = false) {
     const time = item.addtime ? Date.parse(String(item.addtime).replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/, "$1T$2+08:00")) : NaN;
-    const result = { id: String(item.id), nickName: item.user_name || "", avatar: item.user_pic, comment: item.content || "",
+    const result = { id: String(item.id), nickName: item.user_name || "", avatar: item.user_pic, comment: item.content || "", images: commentImages(item.images),
       like: item.like?.likenum || 0, createAt: Number.isFinite(time) ? time : null, location: item.location,
-      replies: (item.replys || []).map(value => format(value)) };
+      replies: (Array.isArray(item.replys) ? item.replys : []).map(value => format(value)) };
     if (item.pcontent) result.quote = { nickName: item.puser || "", avatar: item.puser_pic, comment: item.pcontent };
     return main ? commentMeta(result, musicItem, item.reply_num, childrenId, String(resId)) : result;
   }
@@ -2479,7 +2501,7 @@ module.exports = {
   userVariables: [{key:"kg_user_id",name:"用户 ID",hint:"在 LyraMesh /connect 选择酷狗登录并复制连接码，用于个人每日推荐。"}],
   getHotSearch,
   platform: "酷狗音乐",
-  version: "1.4.1",
+  version: "1.4.2",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,

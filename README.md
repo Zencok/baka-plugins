@@ -15,9 +15,11 @@
 | V1 | `plugins/*.js` | `/api/subscription.json` | `/plugins/qq.js` |
 | V2 | `plugins/v2/*.js` | `/api/v2/subscription`（也可用 `.json` 路由） | `/v2/plugins/qq`（也可用 `qq.js`） |
 
-V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.8**，酷我为 **1.1.2**，咪咕为 **1.0.7**，网易云为 **1.0.7**，QQ 为 **1.0.6**，Bilibili 为 **1.0.4**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
+V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.9**，酷我为 **1.1.3**，咪咕为 **1.0.7**，网易云为 **1.0.7**，QQ 为 **1.0.7**，Bilibili 为 **1.0.5**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
 
 公开酷狗 V1 1.3.9 / V2 1.0.6 修正评论网关路由，支持最热/最新排序与多条回复；已安装的酷狗插件需更新至对应版本。
+
+评论图片：酷狗 V1 **1.4.2** / V2 **1.0.9**、QQ V1 **1.3.7** / V2 **1.0.7**、酷我 V1 **1.3.0** / V2 **1.1.3**、Bilibili V1 **2.1.5** / V2 **1.0.5** 保留接口返回的附图，统一输出 `images: [{url, thumbnailUrl?, width?, height?}]`，包括回复、已有引用对象和纯图评论。酷我解码原图/缩图地址一次；Bilibili 首个原生页包含去重后的置顶评论，客户端小页切片不会丢失普通评论。保留原始 HTTP/HTTPS 协议，不将头像、挂件、表情或语音资源冒充附图。网易云、咪咕的本次原接口样本未出现可确认的图片附件字段，Apple Music 未声明评论能力，这三个平台保持原有接口和版本；空样本不代表永远不支持图片。
 
 公开酷狗 V2 1.0.5 修复歌词请求头类型不匹配导致的歌词获取失败。
 
@@ -50,11 +52,11 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 |---|---|---|
 | Apple Music | `0.1.1` | 通过 ikun 导入；支持搜索、专辑、歌手和歌词，播放需客户端支持，功能仍在验证中 |
 | 网易云音乐 | `1.2.2` | 需选择音源，支持歌单导入与个人推荐 |
-| QQ 音乐 | `1.3.6` | 需选择音源，支持个人推荐 |
-| 酷狗音乐 | `1.4.1` | 需选择音源，支持个人推荐 |
-| 酷我音乐 | `1.2.9` | 需选择音源，支持个人推荐 |
+| QQ 音乐 | `1.3.7` | 需选择音源，支持个人推荐 |
+| 酷狗音乐 | `1.4.2` | 需选择音源，支持个人推荐 |
+| 酷我音乐 | `1.3.0` | 需选择音源，支持个人推荐 |
 | 咪咕音乐 | `1.3.8` | 免密，内置官方线路 |
-| Bilibili | `2.1.4` | 免密，支持视频与收藏夹，部分内容需登录 |
+| Bilibili | `2.1.5` | 免密，支持视频与收藏夹，部分内容需登录 |
 
 热搜、MV、个人推荐等功能以所用客户端的支持情况为准，歌曲、音质和视频画质以平台实际提供的内容为准。
 
@@ -249,6 +251,6 @@ npm start
 
 酷我歌曲详情：V1 **1.2.8** / V2 **1.1.1** 全部采用 musicpay 精确歌曲 ID 查询，刷新缓存的详情与音质，不依赖 H5 详情或同名歌曲搜索。缺少详情或接口不可用时不伪造音质。歌词接口自身的独立回退保持不变。
 
-Artist navigation metadata: Kuwo V1 1.2.9 / V2 1.1.2 resolves original artistinfo images; Bilibili V1 2.1.4 / V2 1.0.4 resolves uploader card images; Kugou V1 1.4.1 / V2 1.0.8 retains signed image fallback after metadata failure. Migu V1 1.3.8 / V2 1.0.7 parses the original artist-song template response directly, including its malformed subtitle field, through native V2 HTTP.
+Artist navigation metadata: Kuwo V1 1.3.0 / V2 1.1.3 resolves original artistinfo images; Bilibili V1 2.1.5 / V2 1.0.5 resolves uploader card images; Kugou V1 1.4.2 / V2 1.0.9 retains signed image fallback after metadata failure. Migu V1 1.3.8 / V2 1.0.7 parses the original artist-song template response directly, including its malformed subtitle field, through native V2 HTTP.
 
 网易云歌手头像：V1 **1.2.2** / V2 **1.0.7** 对原始 CDN 使用 500×500 缩略图，搜索、歌曲歌手引用和歌手详情一致处理，减少超大原图的下载带宽与头像加载延迟。

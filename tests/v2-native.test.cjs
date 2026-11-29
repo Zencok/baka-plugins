@@ -74,7 +74,7 @@ test('public providers load and paginate through the actual QuickJS HTTP SDK', {
       const result = await run(probe, [paths[platform]]);
       const summary = JSON.parse(result.stdout.trim());
       assert.equal(summary.providerId, 'cc.baka.' + platform);
-      assert.equal(summary.version, platform === 'kg' ? '1.0.8' : platform === 'kw' ? '1.1.2' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.6' : '1.0.4');
+      assert.equal(summary.version, platform === 'kg' ? '1.0.9' : platform === 'kw' ? '1.1.3' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.7' : '1.0.5');
       assert.equal(summary.lean, true);
     }
     const requestFile = path.join(directory, 'request.json');
