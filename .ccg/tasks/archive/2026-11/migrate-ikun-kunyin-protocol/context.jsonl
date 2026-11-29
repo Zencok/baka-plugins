@@ -1,0 +1,10 @@
+{"path": "functions/source-config.js", "scope": "ikun-kunyin migration"}
+{"path": "functions/plugin.js", "scope": "ikun-kunyin migration"}
+{"path": "functions/v2-source-handler.js", "scope": "ikun-kunyin migration"}
+{"path": "functions/subscription.js", "scope": "ikun-kunyin migration"}
+{"path": "index.html", "scope": "ikun-kunyin migration"}
+{"path": "README.md", "scope": "ikun-kunyin migration"}
+{"path": "docs/APPLE_MUSIC.md", "scope": "ikun-kunyin migration"}
+{"path": "plugins/v2/README.md", "scope": "ikun-kunyin migration"}
+{"path": "tests/ikun-source.test.cjs", "scope": "ikun-kunyin migration"}
+{"path": "tests/wy-quality-metadata.test.cjs", "scope": "ikun-kunyin migration"}

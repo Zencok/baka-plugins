@@ -1,0 +1,23 @@
+{
+  "targeted": {
+    "total": 123,
+    "passed": 123,
+    "failed": 0
+  },
+  "full": {
+    "total": 434,
+    "passed": 402,
+    "failed": 0,
+    "skipped": 32
+  },
+  "loopback": {
+    "v1Requests": 9,
+    "v2Requests": 9,
+    "allFivePlatforms": true
+  },
+  "independentLocalReview": "passed",
+  "externalClaudeInvoked": false,
+  "liveUpstreamTested": false,
+  "webpageScope": "quality-table only",
+  "implementationCommit": "fe7f1eb61c11282e5a62ca510eb8f46e175a67a4"
+}
