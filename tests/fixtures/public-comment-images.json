@@ -1,0 +1,6 @@
+{
+  "kg": { "images": [{ "label": "View image", "id": "id0", "chked": 1, "mark": 1, "height": 588, "url": "http://fixture.test/kg.jpg", "scalable": true, "localPath": "/storage/emulated/0/DCIM/fixture.jpg", "width": 1080 }] },
+  "qq": { "Pic": "https://fixture.test/qq.jpeg", "PicSize": "972x1296" },
+  "kw": { "bpic": "http%3A%2F%2Ffixture.test%2Fkw_o.jpg", "mpic": "http%3A%2F%2Ffixture.test%2Fkw_300x224.jpg" },
+  "bilibili": { "content": { "message": "", "pictures": [{ "img_src": "http://fixture.test/bili.png", "img_width": 1086, "img_height": 1448, "img_size": 1255.21 }] } }
+}

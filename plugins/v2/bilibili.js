@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "bilibili.v1",
   id: "cc.baka.bilibili",
   name: "bilibili",
-  version: "1.0.4",
+  version: "1.0.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -187,6 +187,28 @@ function dailyResult(result, request) {
 }
 
 
+function commentImages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(image => {
+    if (!image || typeof image !== "object") return [];
+    const url = commentImageUrl(image.url);
+    if (!url) return [];
+    const result = { url };
+    const thumbnailUrl = commentImageUrl(image.thumbnailUrl);
+    if (thumbnailUrl) result.thumbnailUrl = thumbnailUrl;
+    for (const key of ["width", "height"]) {
+      const size = image[key];
+      if ((typeof size === "number" || typeof size === "string") && String(size).trim() &&
+          Number.isSafeInteger(Number(size)) && Number(size) > 0) result[key] = Number(size);
+    }
+    return [result];
+  });
+}
+function commentImageUrl(value) {
+  if (typeof value !== "string") return "";
+  const url = value.trim().replace(/^\/\//, "https://");
+  return /^https?:\/\/(?:\[[0-9a-f:]+\]|[^/?#\s:@]+)(?::\d+)?(?:[/?#][^\s]*)?$/i.test(url) ? url : "";
+}
 function commentSort(value) {
   if (value == null || value === "hot") return "hot";
   if (value === "latest" || value === "new" || value === "newest") return "latest";
@@ -231,7 +253,7 @@ function commentMeta(item, entity, total) {
 function commentPageResult(result, request) {
   const state = pageState(request.cursor);
   const items = result.data;
-  if (!Array.isArray(items) || items.length > 20 || (!items.length && result.isEnd === false) ||
+  if (!Array.isArray(items) || items.length > 40 || (!items.length && result.isEnd === false) ||
       (state.offset > 0 && state.offset >= items.length)) throw new Error("Provider comment pagination did not advance");
   const end = Math.min(items.length, state.offset + pageLimit(request));
   let nextCursor = null;
@@ -1827,7 +1849,7 @@ function createOperations(sdk) {
     if (body.code !== 0 || !Array.isArray(body.data?.replies)) throw new Error("Provider comments request failed");
     function format(item, main = false) {
       const result = { id: String(item.rpid), nickName: item.member?.uname || "", avatar: item.member?.avatar,
-        comment: item.content?.message || "", like: Number(item.like) || 0, createAt: Number(item.ctime) > 0 ? Number(item.ctime) * 1000 : null,
+        comment: item.content?.message || "", images: commentImages((Array.isArray(item.content?.pictures) ? item.content.pictures : []).filter(image => image && typeof image === "object").map(image => ({ url: image.img_src, width: image.img_width, height: image.img_height }))), like: Number(item.like) || 0, createAt: Number(item.ctime) > 0 ? Number(item.ctime) * 1000 : null,
         location: item.reply_control?.location, replies: (item.replies || []).map(value => format(value)) };
       return main ? commentMeta(result, musicItem, item.rcount) : result;
     }
@@ -1835,7 +1857,18 @@ function createOperations(sdk) {
     const nextOffset = body.data.cursor?.pagination_reply?.next_offset;
     const isEnd = root ? body.data.replies.length < pageSize || (total != null && page * pageSize >= total) : Boolean(body.data.cursor?.is_end);
     if (!root && !isEnd && (typeof nextOffset !== "string" || !nextOffset || nextOffset.length > 512 || nextOffset === state.replyOffset)) throw new Error("Provider comment cursor did not advance");
-    return finish({ data: body.data.replies.map(item => format(item, !root)), total, isEnd,
+    const pins = !root && page === 1
+      ? (Array.isArray(body.data.top_replies) ? body.data.top_replies : [body.data.top?.upper]).filter(item => item && item.rpid != null)
+      : [];
+    if (pins.length > 20) throw new Error("Provider returned malformed pinned comments");
+    const seen = new Set();
+    const rows = [...pins, ...body.data.replies].filter(item => {
+      const id = String(item.rpid);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    return finish({ data: rows.map(item => format(item, !root)), total, isEnd,
       nextState: root ? {} : { replyOffset: nextOffset } });
 
   }

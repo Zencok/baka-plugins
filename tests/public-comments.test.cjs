@@ -6,10 +6,107 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const providers = ['wy', 'qq', 'kg', 'kw', 'mg', 'bilibili'];
+const imageFixtures = require('./fixtures/public-comment-images.json');
 const entity = { id: '123', songId: '123' };
 const rawText = 'first\\nsecond/nthird\r\nfourth<br>fifth https://fixture.test/new www.example/news C:\\new\\rock /notes';
 const text = 'first\nsecond\nthird\nfourth\nfifth https://fixture.test/new www.example/news C:\\new\\rock /notes';
 const plain = value => JSON.parse(JSON.stringify(value));
+test('observed public image shapes survive the real native QuickJS HTTP SDK', { skip: !process.env.BAKA_V2_PROBE }, async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const run = require('node:util').promisify(require('node:child_process').execFile);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'baka-comment-images-'));
+  let platform;
+  const server = http.createServer(async (request, reply) => {
+    const url = new URL(request.url, 'http://localhost');
+    let body;
+    if (url.pathname === '/v3/album_audio/audio') body = { status: 1, data: [[{ classification: [{ res_id: '456' }] }]] };
+    else if (url.pathname === '/x/frontend/finger/spi') body = { code: 0, data: { b_3: 'fixture', b_4: 'fixture' } };
+    else if (url.pathname === '/x/web-interface/nav') body = { code: 0, data: { wbi_img: { img_url: 'https://fixture.test/' + 'a'.repeat(32) + '.png', sub_url: 'https://fixture.test/' + 'b'.repeat(32) + '.png' } } };
+    else {
+      const item = { ...row(platform, '100', false), ...imageFixtures[platform] };
+      if (platform === 'qq') item.Content = '';
+      if (platform === 'kg') item.content = '';
+      if (platform === 'kw') item.msg = '';
+      body = response(platform, 'hot', [item]);
+      if (platform === 'bilibili') { body.data.replies = []; body.data.top_replies = [item]; }
+    }
+    reply.setHeader('Content-Type', 'application/json');
+    reply.end(JSON.stringify(body));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    for (platform of Object.keys(imageFixtures)) {
+      const file = path.join(directory, platform + '.js');
+      const input = path.join(directory, 'request.json');
+      const output = path.join(directory, 'result.json');
+      const source = fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8')
+        .replace(/https:\/\/(?:gateway\.kugou\.com|u\.y\.qq\.com|ncomment\.kuwo\.cn|api\.bilibili\.com)/g,
+          `http://127.0.0.1:${server.address().port}`);
+      fs.writeFileSync(file, source);
+      fs.writeFileSync(input, JSON.stringify({ entity: { id: platform === 'qq' ? 123 : '123' }, limit: 20 }));
+      await run(process.env.BAKA_V2_PROBE, [file, 'comments.list', input], {
+        env: { ...process.env, BAKA_PROVIDER_RESULT_FILE: output }, timeout: 20000,
+      });
+      const result = JSON.parse(fs.readFileSync(output, 'utf8'));
+      assert.equal(result.items[0].comment, '');
+      assert.deepEqual(result.items[0].images, expectedImages[platform]);
+    }
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    assert.equal(path.dirname(path.resolve(directory)), path.resolve(os.tmpdir()));
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+const expectedImages = {
+  kg: [{ url: 'http://fixture.test/kg.jpg', width: 1080, height: 588 }],
+  qq: [{ url: 'https://fixture.test/qq.jpeg', width: 972, height: 1296 }],
+  kw: [{ url: 'http://fixture.test/kw_o.jpg', thumbnailUrl: 'http://fixture.test/kw_300x224.jpg' }],
+  bilibili: [{ url: 'http://fixture.test/bili.png', width: 1086, height: 1448 }],
+};
+for (const version of [1, 2]) for (const sort of ['hot', 'latest']) {
+  test(`bilibili V${version}: ${sort} pinned images survive slicing without duplicating or losing ordinary rows`, async () => {
+    const pin = { ...row('bilibili', '99', false), ...imageFixtures.bilibili };
+    const loaded = load('bilibili', version, request => {
+      const params = new URL(request.url).searchParams;
+      const second = JSON.parse(params.get('pagination_str')).offset === 'opaque-offset';
+      const rows = second ? [row('bilibili', '221', false)] :
+        Array.from({ length: 20 }, (_, index) => row('bilibili', String(201 + index), false));
+      const body = response('bilibili', sort, rows, { more: !second });
+      // Both native pinned slots can carry the same comment. The ordinary list can overlap it.
+      body.data.top_replies = [pin, { ...pin }];
+      if (!second) body.data.replies[0] = pin;
+      return body;
+    });
+    let page = await loaded.list({ sort, limit: 7 });
+    const collected = [...(page.items || page.data)];
+    assert.deepEqual(plain(collected[0].images), expectedImages.bilibili);
+    if (version === 2) {
+      while (page.nextCursor) {
+        page = await loaded.list({ sort, limit: 7, cursor: page.nextCursor });
+        collected.push(...page.items);
+      }
+    } else {
+      page = await loaded.list({ sort, page: 2 });
+      collected.push(...page.data);
+    }
+    assert.deepEqual(collected.map(item => item.id), ['99', ...Array.from({ length: 20 }, (_, index) => String(202 + index))]);
+    assert.equal(collected.filter(item => item.id === '99').length, 1);
+  });
+}
+test('bilibili V2: a distinct pinned item can exceed the native page size and retain its final ordinary row', async () => {
+  const loaded = load('bilibili', 2, () => {
+    const body = response('bilibili', 'hot', Array.from({ length: 20 }, (_, index) => row('bilibili', String(201 + index), false)));
+    body.data.top_replies = [{ ...row('bilibili', '99', false), ...imageFixtures.bilibili }];
+    return body;
+  });
+  const first = await loaded.list({ limit: 20 });
+  assert.equal(first.items.length, 20);
+  assert.ok(first.nextCursor);
+  const last = await loaded.list({ limit: 20, cursor: first.nextCursor });
+  assert.deepEqual(plain(last.items.map(item => item.id)), ['220']);
+  assert.equal(last.nextCursor, null);
+});
 const requestOf = (url, options = {}, data) => {
   const parsed = new URL(url);
   for (const [key, value] of Object.entries(options.params || {})) parsed.searchParams.set(key, value);
@@ -237,3 +334,44 @@ for (const version of [1, 2]) test(`KG V${version}: missing thread identity pres
     assert.equal(item.replyContext, undefined, 'missing native identity must not fabricate a thread context');
   }
 });
+
+for (const provider of Object.keys(imageFixtures)) for (const version of [1, 2]) {
+  test(`${provider} V${version}: observed image shapes survive image-only roots, nested replies and threads`, async () => {
+    function imageRow(id, main = false) {
+      const item = { ...row(provider, id, main), ...imageFixtures[provider] };
+      if (provider === 'qq') item.Content = '';
+      else if (provider === 'kw') item.msg = '';
+      else if (provider === 'kg') item.content = '';
+      if (main) {
+        const child = imageRow('101');
+        if (provider === 'qq') { item.SubComments = [child]; item.RepliedComments = [imageRow('99')]; }
+        if (provider === 'kw') { item.child_comments = [child]; item.parent_comment = imageRow('99'); }
+        if (provider === 'kg') item.replys = [child];
+        if (provider === 'bilibili') item.replies = [child];
+      }
+      return item;
+    }
+    let thread = false;
+    const loaded = load(provider, version, () => response(provider, 'hot', [imageRow(thread ? '201' : '100', !thread)], { thread }));
+    const page = await loaded.list({});
+    const first = (page.items || page.data)[0];
+    assert.equal(first.comment, '');
+    assert.deepEqual(plain(first.images), expectedImages[provider]);
+    assert.deepEqual(plain(first.replies[0].images), expectedImages[provider]);
+    if (provider === 'qq' || provider === 'kw') assert.deepEqual(plain(first.quote.images), expectedImages[provider]);
+    thread = true;
+    const replies = await loaded.list({ replyContext: first.replyContext });
+    assert.deepEqual(plain((replies.items || replies.data)[0].images), expectedImages[provider]);
+  });
+  test(`${provider} V${version}: malformed attachments are discarded without dropping the comment`, async () => {
+    const item = row(provider);
+    if (provider === 'qq') Object.assign(item, { Pic: 'file:///private.jpg', PicSize: 'bad' });
+    if (provider === 'kw') Object.assign(item, { bpic: '%zz', mpic: 'javascript%3Aalert(1)' });
+    if (provider === 'kg') Object.assign(item, { images: [null, { url: '/private.jpg' }, { url: 'data:image/png;base64,AA' }], replys: '' });
+    if (provider === 'bilibili') item.content.pictures = [null, { img_src: '/private.png' }, { img_src: 'https://bad host/pic.png' }];
+    const loaded = load(provider, version, () => response(provider, 'hot', [item]));
+    const page = await loaded.list({});
+    assert.deepEqual(plain((page.items || page.data)[0].images), []);
+    assert.equal((page.items || page.data)[0].comment, text);
+  });
+}

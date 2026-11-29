@@ -1790,6 +1790,37 @@ function getTopListDetail(topListItem) {
 }
 
 
+function commentImages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(image => {
+    if (!image || typeof image !== "object") return [];
+    const url = commentImageUrl(image.url);
+    if (!url) return [];
+    const result = { url };
+    const thumbnailUrl = commentImageUrl(image.thumbnailUrl);
+    if (thumbnailUrl) result.thumbnailUrl = thumbnailUrl;
+    for (const key of ["width", "height"]) {
+      const size = image[key];
+      if ((typeof size === "number" || typeof size === "string") && String(size).trim() &&
+          Number.isSafeInteger(Number(size)) && Number(size) > 0) result[key] = Number(size);
+    }
+    return [result];
+  });
+}
+function commentImageUrl(value) {
+  if (typeof value !== "string") return "";
+  const url = value.trim().replace(/^\/\//, "https://");
+  return /^https?:\/\/(?:\[[0-9a-f:]+\]|[^/?#\s:@]+)(?::\d+)?(?:[/?#][^\s]*)?$/i.test(url) ? url : "";
+}
+function kwCommentImages(item) {
+  function decode(value) {
+    if (typeof value !== "string") return "";
+    try { return decodeURIComponent(value); } catch (_) { return ""; }
+  }
+  const thumbnailUrl = commentImageUrl(decode(item.mpic));
+  const url = commentImageUrl(decode(item.bpic)) || thumbnailUrl;
+  return commentImages([{ url, thumbnailUrl }]);
+}
 function commentSort(value) {
   if (value == null || value === "hot") return "hot";
   if (value === "latest" || value === "new" || value === "newest") return "latest";
@@ -1864,7 +1895,7 @@ async function getMusicComments(musicItem, page = 1, request = {}) {
   const rows = root ? res.data.comments || res.data.child_comments : sort === "hot" ? res.data.hot_comments : res.data.comments;
   if (!Array.isArray(rows)) throw new Error("Provider returned malformed comments");
   function format(item, main = false) {
-    const result = { id: String(item.id), nickName: item.u_name || "", avatar: item.u_pic, comment: item.msg || "", like: item.like_num,
+    const result = { id: String(item.id), nickName: item.u_name || "", avatar: item.u_pic, comment: item.msg || "", images: kwCommentImages(item), like: item.like_num,
       createAt: Number(item.time) > 0 ? Number(item.time) * 1000 : null, replies: (item.child_comments || []).map(value => format(value)) };
     const quote = item.parent_comment || item.reply;
     if (quote) { result.quote = format(quote); delete result.quote.replies; }
@@ -2010,7 +2041,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.9",
+  version: "1.3.0",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
