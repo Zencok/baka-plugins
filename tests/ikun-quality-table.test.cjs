@@ -1,0 +1,145 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const v1 = require('../functions/plugin');
+const v2 = require('../functions/v2-plugin');
+const { SOURCE_CONFIG } = require('../functions/source-config');
+
+const qualities = {
+  wy: ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+  qq: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
+  kg: ['128k', '320k', 'flac', 'hires', 'master'],
+  kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
+  am: ['320k', 'flac', 'hires'],
+};
+const labels = {
+  '128k': '128K', '320k': '320K', flac: 'FLAC', hires: 'Hi-Res',
+  atmos: 'Atmos', atmos_plus: 'Atmos 2.0', master: 'Master',
+};
+
+function element(tagName = 'div') {
+  let html = '';
+  const classes = new Set();
+  return {
+    tagName: tagName.toUpperCase(), className: '', textContent: '', children: [],
+    classList: { add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value) },
+    appendChild(child) { this.children.push(child); return child; },
+    get innerHTML() { return html; },
+    set innerHTML(value) { html = value; this.children = []; },
+  };
+}
+
+function qualityPage() {
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(code => code.includes('function renderQualityGrid('));
+  assert.ok(script, 'Actual webpage quality renderer must exist');
+  const end = script.indexOf('const THEME_USER_KEY');
+  assert.ok(end > script.indexOf('function renderQualityGrid('));
+  const nodes = Object.fromEntries(['qualitySection', 'qualityGrid', 'qualityDesc'].map(id => [id, element()]));
+  const scope = { document: { createElement: element, getElementById: id => {
+    assert.ok(nodes[id], 'Unexpected DOM target: ' + id);
+    return nodes[id];
+  } } };
+  // Execute the real constants and renderer against a minimal DOM that records
+  // created elements, text labels, appended rows, and innerHTML resets.
+  vm.runInNewContext(script.slice(0, end) + '\nglobalThis.page = { renderQualityGrid, SOURCE_QUALITIES, SOURCE_PLUGINS };', scope);
+  return { ...scope.page, nodes, render(source) {
+    scope.page.renderQualityGrid(source);
+    return nodes.qualityGrid.children;
+  } };
+}
+
+function renderedLabels(row) {
+  assert.equal(row.className, 'quality-row');
+  assert.equal(row.children[0].className, 'quality-platform');
+  const tags = row.children[1];
+  assert.equal(tags.className, 'quality-tags');
+  return tags.children.map(tag => {
+    assert.equal(tag.tagName, 'SPAN');
+    assert.match(tag.className, /^quality-tag q-/);
+    return tag.textContent;
+  });
+}
+
+async function generatedQualities(version, platform) {
+  const event = { httpMethod: 'GET', path: '/plugins/' + platform + '.js',
+    queryStringParameters: { plugin: version === 1 ? platform + '.js' : platform, source: 'ikun', key: 'fixture-quality-table-only' } };
+  const response = await (version === 1 ? v1 : v2).handler(event, {});
+  assert.equal(response.statusCode, 200, response.body);
+  const module = { exports: {} };
+  const scope = { module, exports: module.exports, Buffer, require: name => name === 'buffer' ? { Buffer } : {},
+    console: { log() {}, warn() {}, error() {} } };
+  vm.runInNewContext(response.body, scope, { timeout: 1000 });
+  if (version === 2) {
+    assert.equal(typeof module.exports.handlers.media.resolve, 'function');
+    return Array.from(module.exports.manifest.supportedQualities);
+  }
+  return Array.from(module.exports.supportedQualities);
+}
+
+for (const [platform, list] of Object.entries(qualities)) {
+  test(`ikun ${platform}: rendered quality labels match config and generated V1/V2 declarations`, async () => {
+    const page = qualityPage();
+    // Switching from another seven-tier source must clear stale badges too.
+    page.render('oi');
+    const rows = page.render('ikun');
+    const files = Object.keys(qualities).map(id => id + '.js');
+    assert.deepEqual(Array.from(page.SOURCE_PLUGINS.ikun), files);
+    assert.equal(rows.length, files.length);
+    assert.equal(page.nodes.qualitySection.classList.contains('visible'), true);
+    const file = platform + '.js';
+    assert.deepEqual(Array.from(page.SOURCE_QUALITIES.ikun[file]), list);
+    assert.deepEqual(SOURCE_CONFIG.ikun.plugins[file], list);
+    assert.deepEqual(await generatedQualities(1, platform), list);
+    assert.deepEqual(await generatedQualities(2, platform), list);
+    const expected = list.map(quality => platform === 'am' && quality === 'flac' ? 'ALAC' : labels[quality]);
+    assert.deepEqual(renderedLabels(rows[files.indexOf(file)]), expected);
+  });
+}
+
+test('ikun keeps existing Atmos 2.0 naming for WY while QQ/Kuwo do not advertise that tier', () => {
+  const page = qualityPage();
+  const rows = page.render('ikun');
+  const byPlatform = Object.fromEntries(Array.from(page.SOURCE_PLUGINS.ikun, (file, index) => [file, renderedLabels(rows[index])]));
+  assert.equal(byPlatform['wy.js'].includes('Atmos 2.0'), true);
+  for (const file of ['qq.js', 'kw.js']) {
+    assert.equal(byPlatform[file].includes('Atmos'), true);
+    assert.equal(byPlatform[file].includes('Atmos 2.0'), false);
+    assert.equal(byPlatform[file].includes('Master'), true);
+  }
+});
+
+const otherSourceLabels = {
+  xinghai: [
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Master'], ['FLAC'],
+  ],
+  oi: [
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Atmos 2.0', 'Master'],
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Atmos 2.0', 'Master'],
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Atmos 2.0', 'Master'],
+  ],
+  linglan: [
+    ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'FLAC 24bit', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'FLAC 24bit', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC'],
+  ],
+  cihedai: [['128K', '320K', 'FLAC', 'Hi-Res'], ['96K', '192K', 'FLAC'], ['320K', 'FLAC', 'Hi-Res'], ['FLAC']],
+  quandouyao: [['128K', '320K', 'FLAC', 'Hi-Res', 'Master'], ['96K', '192K', 'FLAC'], ['320K', 'FLAC', 'Hi-Res'], ['128K', '320K', 'FLAC']],
+};
+
+for (const [source, expected] of Object.entries(otherSourceLabels)) {
+  test(`${source}: quality table keeps its existing platform order and generic labels`, () => {
+    const page = qualityPage();
+    page.render('ikun');
+    const rows = page.render(source);
+    assert.deepEqual(Array.from(page.SOURCE_PLUGINS[source]), ['wy.js', 'qq.js', 'kg.js', 'kw.js']);
+    assert.deepEqual(rows.map(renderedLabels), expected);
+  });
+}
