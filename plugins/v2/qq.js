@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",

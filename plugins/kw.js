@@ -1999,7 +1999,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.5",
+  version: "1.2.6",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

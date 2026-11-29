@@ -18,9 +18,9 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const platforms = { wy: 'wyy', qq: 'qq', kg: 'kugou', kw: 'kuwo', am: 'apple' };
 const qualities = {
   wy: ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
-  qq: ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+  qq: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
   kg: ['128k', '320k', 'flac', 'hires', 'master'],
-  kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+  kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
   am: ['320k', 'flac', 'hires'],
 };
 const baseHash = 'ABCDEF0123456789ABCDEF0123456789';
@@ -150,7 +150,7 @@ for (const version of [1, 2]) test(`ikun V${version}: real loopback HTTP preserv
   const credential = 'fixture-kunyin-密钥-🎵-$&-only';
   const axios = require('axios').create({ proxy: false });
   const sdk = localSdk();
-  for (const [platform, levels] of Object.entries({ wy: ['atmos', 'atmos_plus'], qq: ['atmos', 'atmos_plus'], kg: ['flac', 'master'], kw: ['atmos', 'atmos_plus'], am: ['hires'] })) {
+  for (const [platform, levels] of Object.entries({ wy: ['atmos', 'atmos_plus'], qq: ['atmos'], kg: ['flac', 'master'], kw: ['atmos'], am: ['hires'] })) {
     let code;
     if (version === 1) {
       code = await generatedV1Handler(platform, credential);
@@ -178,7 +178,7 @@ for (const version of [1, 2]) test(`ikun V${version}: real loopback HTTP preserv
       if (version === 2) assert.equal(Object.hasOwn(sdk.calls.at(-1).headers, 'Accept'), false);
     }
   }
-  assert.equal(receiver.calls.length, 9);
+  assert.equal(receiver.calls.length, 7);
 });
 
 test('ikun uses explicit client quality lists and keeps V1/V2 subscription URLs and credentials stable', async () => {
@@ -199,7 +199,7 @@ test('ikun uses explicit client quality lists and keeps V1/V2 subscription URLs 
 });
 
 for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
-  test(`ikun V${version} ${platform}: all advertised tiers use Kunyin POST and preserve client response quality`, async () => {
+  test(`ikun V${version} ${platform}: declared tiers construct Kunyin POST through a synthetic transport`, async () => {
     const f = await adapter(version, platform, async call => ({ code: 200, url: 'https://audio.example.test/fixture',
       quality: call.body.quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key',
       ...(platform === 'am' ? { adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' } : {}) }));
@@ -253,6 +253,14 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
   });
 }
 
+for (const version of [1, 2]) for (const platform of ['qq', 'kw']) {
+  test(`ikun V${version} ${platform}: unadvertised atmos_plus is rejected before network access`, async () => {
+    const f = await adapter(version, platform, async () => { throw new Error('Unexpected network call'); });
+    await assert.rejects(f.request(itemFor(platform), 'atmos_plus'));
+    assert.equal(f.calls.length, 0);
+  });
+}
+
 async function mediaProvider(version, platform, respond, credential = key) {
   const network = transport(respond);
   let source;
@@ -281,8 +289,8 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     const f = await mediaProvider(version, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture.m3u8',
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
-      ? { am: '0.1.1', wy: '1.2.1', qq: '1.3.5', kg: '1.4.0', kw: '1.2.5' }
-      : { am: '1.0.2', wy: '1.0.6', qq: '1.0.5', kg: '1.0.7', kw: '1.0.8' };
+      ? { am: '0.1.1', wy: '1.2.1', qq: '1.3.6', kg: '1.4.0', kw: '1.2.6' }
+      : { am: '1.0.2', wy: '1.0.6', qq: '1.0.6', kg: '1.0.7', kw: '1.0.9' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);

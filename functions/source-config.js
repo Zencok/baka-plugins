@@ -65,9 +65,9 @@ const SOURCE_CONFIG = {
     plugins: {
       'am.js':  ['320k', 'flac', 'hires'],
       'wy.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
-      'qq.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+      'qq.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
       'kg.js':  ['128k', '320k', 'flac', 'hires', 'master'],
-      'kw.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+      'kw.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
     }
   },
   'oi': {

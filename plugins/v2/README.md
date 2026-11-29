@@ -4,8 +4,8 @@ These seven templates are adapted from this repository's public V1 providers at
 `20bfcc9`. LyraMesh's internal QQ playlist, Kugou and other upstream APIs are a
 separate implementation and must not be copied into this family.
 
-Packages initially started at `1.0.0`; current releases are Kuwo `1.0.8`,
-Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.5`, Apple Music `1.0.2`,
+Packages initially started at `1.0.0`; current releases are Kuwo `1.0.9`,
+Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.6`, Apple Music `1.0.2`,
 Migu `1.0.6` and Bilibili `1.0.3`. This family preserves public-baseline dispatch, chart
 groups, import selection and media quality policy; Kuwo also retains its earlier
 search, album and artist catalog HTTPS fixes. Stable package IDs are:
@@ -61,7 +61,8 @@ Client quality lists are explicit and exclude `flac24bit`:
 
 | Providers | Client qualities |
 | --- | --- |
-| NetEase, QQ, Kuwo | `128k`, `320k`, `flac`, `hires`, `atmos`, `atmos_plus`, `master` |
+| NetEase | `128k`, `320k`, `flac`, `hires`, `atmos`, `atmos_plus`, `master` |
+| QQ, Kuwo | `128k`, `320k`, `flac`, `hires`, `atmos`, `master` |
 | Kugou | `128k`, `320k`, `flac`, `hires`, `master` |
 | Apple Music | `320k`, `flac`, `hires` |
 
