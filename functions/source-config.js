@@ -13,6 +13,7 @@
  * - plugins:      支持的插件映射 { 文件名 → 音质数组 | null }
  *                 null = 使用插件文件内置的默认音质
  *                 数组 = 覆盖插件的 supportedQualities
+ * - v2Plugins:    仅 V2 合并的平台/音质覆盖，不向 V1 发布额外平台
  *
  * apiType 说明:
  *   ikun       - POST ${url}/app/getUrl body: {platform, musicId, quality, authst}
@@ -87,6 +88,10 @@ const SOURCE_CONFIG = {
     url: 'https://source.shiqianjiang.cn/api/music',
     requiresKey: true,
     apiType: 'query',
+    appleSource: 'linglan',
+    v2Plugins: {
+      'am.js': ['128k', '320k', 'flac', 'flac24bit', 'hires'],
+    },
     plugins: {
       'wy.js':  null,
       'qq.js':  ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'master'],
