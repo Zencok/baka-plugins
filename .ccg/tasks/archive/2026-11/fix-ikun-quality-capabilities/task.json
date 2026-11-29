@@ -1,0 +1,14 @@
+{
+  "id": "fix-ikun-quality-capabilities",
+  "title": "Align ikun quality declarations and webpage with enabled Kunyin tiers",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "none",
+  "createdAt": "2026-11-29T06:52:43.6473914Z",
+  "branch": "main",
+  "completedAt": "2026-11-29T06:59:00.054Z",
+  "implementationCommit": "a320e253f8b584dbd92c0935a52825797a38e131"
+}
