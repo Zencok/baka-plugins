@@ -1,0 +1,12 @@
+{
+  "nextAction": "Publish main and verify Vercel-distributed release",
+  "risk": "high",
+  "id": "fix-public-kuwo-playlist-import",
+  "branch": "main",
+  "createdAt": "2026-11-29T08:41:33.6580205Z",
+  "currentPhase": "completed",
+  "domain": "plugins",
+  "title": "Preserve Kuwo authenticated playlist import and complete native identities",
+  "complexity": "L",
+  "status": "completed"
+}
