@@ -191,6 +191,7 @@ function commentImageUrl(value) {
 function kwCommentImages(item) {
   function decode(value) {
     if (typeof value !== "string") return "";
+    if (/^https?:\/\//i.test(value.trim())) return value;
     try { return decodeURIComponent(value); } catch (_) { return ""; }
   }
   const thumbnailUrl = commentImageUrl(decode(item.mpic));

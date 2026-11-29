@@ -2916,12 +2916,26 @@ function createOperations(sdk) {
     const res = await httpGet(url, { headers: { "User-Agent": root ? "Android712-AndroidPhone-8983-18-0-COMMENT-wifi" : "Mozilla/5.0", ...(root ? { "x-router": "comment.service.kugou.com" } : {}) }, timeout: 15000 });
     if ((res.data?.err_code != null && res.data.err_code !== 0) || !Array.isArray(res.data?.list)) throw new Error("Provider comments request failed");
     const childrenId = root ? request.replyContext.childrenId : String(res.data.childrenid || "");
+    const commentRecords = new Map();
+    const pending = [...res.data.list];
+    for (let index = 0; index < pending.length; index++) {
+      const item = pending[index];
+      if (!item || item.id == null || commentRecords.has(String(item.id))) continue;
+      commentRecords.set(String(item.id), item);
+      if (Array.isArray(item.replys)) pending.push(...item.replys);
+    }
     function format(item, main = false) {
       const time = item.addtime ? Date.parse(String(item.addtime).replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/, "$1T$2+08:00")) : NaN;
       const result = { id: String(item.id), nickName: item.user_name || "", avatar: item.user_pic, comment: item.content || "", images: commentImages(item.images),
         like: item.like?.likenum || 0, createAt: Number.isFinite(time) ? time : null, location: item.location,
         replies: (Array.isArray(item.replys) ? item.replys : []).map(value => format(value)) };
-      if (item.pcontent) result.quote = { nickName: item.puser || "", avatar: item.puser_pic, comment: item.pcontent };
+      const parent = item.pid != null && String(item.pid) !== String(item.id) ? commentRecords.get(String(item.pid)) : null;
+      const parentImages = commentImages(parent?.images);
+      if (item.pcontent || parentImages.length) result.quote = {
+        ...(parent ? { id: String(parent.id) } : {}),
+        nickName: item.puser || parent?.user_name || "", avatar: item.puser_pic || parent?.user_pic,
+        comment: item.pcontent || parent?.content || "", ...(parentImages.length ? { images: parentImages } : {}),
+      };
       return main ? commentMeta(result, musicItem, item.reply_num, childrenId, String(resId)) : result;
     }
     const total = commentCount(root ? res.data.comments_num : res.data.count);
