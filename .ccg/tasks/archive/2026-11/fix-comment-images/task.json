@@ -1,1 +1,37 @@
-{"id":"fix-comment-images","title":"Audit all public comment providers and preserve observed attachments","status":"completed","complexity":"M","risk":"medium","domain":"plugins","currentPhase":"completed","nextAction":"Root coordinates shared-client integration; no deployment or push","createdAt":"2026-11-29T00:00:00Z","validation":{"tests":585,"passed":561,"skipped":24,"failed":0,"nativeImageProviders":["kg","qq","kw","bilibili"]}}
+{
+  "id": "fix-comment-images",
+  "title": "Audit all public comment providers and preserve observed attachments",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Published and verified; rebuilt client required for image UI",
+  "createdAt": "2026-11-29T00:00:00Z",
+  "validation": {
+    "tests": 585,
+    "passed": 561,
+    "skipped": 24,
+    "failed": 0,
+    "nativeImageProviders": [
+      "kg",
+      "qq",
+      "kw",
+      "bilibili"
+    ]
+  },
+  "sourceCommit": "2c5c843",
+  "clientCommit": "5ee7185",
+  "publication": {
+    "pushed": true,
+    "vercelStatus": "success",
+    "downloadedVariants": 12,
+    "nativeV2Admissions": 6,
+    "liveNativeCommentImages": [
+      "qq",
+      "kg",
+      "kw",
+      "bilibili"
+    ]
+  }
+}

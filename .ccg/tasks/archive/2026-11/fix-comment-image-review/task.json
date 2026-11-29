@@ -1,1 +1,31 @@
-{"id":"fix-comment-image-review","title":"Resolve public comment image review warnings","status":"completed","complexity":"M","risk":"medium","domain":"plugins","currentPhase":"completed","nextAction":"Root performs final review; no push or deployment by this worker","createdAt":"2026-11-29T00:00:00Z","validation":{"tests":593,"passed":569,"skipped":24,"failed":0}}
+{
+  "id": "fix-comment-image-review",
+  "title": "Resolve public comment image review warnings",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Published and verified; rebuilt client required for image UI",
+  "createdAt": "2026-11-29T00:00:00Z",
+  "validation": {
+    "tests": 593,
+    "passed": 569,
+    "skipped": 24,
+    "failed": 0
+  },
+  "sourceCommit": "2c5c843",
+  "clientCommit": "5ee7185",
+  "publication": {
+    "pushed": true,
+    "vercelStatus": "success",
+    "downloadedVariants": 12,
+    "nativeV2Admissions": 6,
+    "liveNativeCommentImages": [
+      "qq",
+      "kg",
+      "kw",
+      "bilibili"
+    ]
+  }
+}
