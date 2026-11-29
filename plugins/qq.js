@@ -1456,7 +1456,7 @@ module.exports = {
   getHotSearch,
   platform: "QQ音乐",
   author: "BakaMusic",
-  version: "1.3.4",
+  version: "1.3.5",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
   primaryKey: ["id", "songmid"],

@@ -15,9 +15,8 @@ function generateSourceHandler(config, platform, key, updateUrl) {
   code = code.replace(/\(axios_1\.default \|\| axios_1\)\.post\(/g, '_sourcePost(sdk, ')
     .replace(/axios_1\.default\.get\(/g, '_sourceGet(sdk, ')
     .replace(/axios_1\.default\.post\(/g, '_sourcePost(sdk, ')
-    .replace(/function requestMusicUrl\(source, songId, quality\)/g, 'function _requestSource(sdk, source, songId, quality)')
-    .replace(/function requestAppleMusicApi\(path, body\)/g, 'function requestAppleMusicApi(path, body, sdk)')
-    .replace('requestAppleMusicApi("/music/url", { source, musicId: String(songId), quality })', 'requestAppleMusicApi("/music/url", { source, musicId: String(songId), quality }, sdk)');
+    .replace(/function requestMusicUrl\(source, songId, quality(, musicItem)?\)/g, 'function _requestSource(sdk, source, songId, quality$1)')
+    .replace(/function requestAppleMusicApi\(path, body\)/g, 'function requestAppleMusicApi(path, body, sdk)');
   for (const name of ['_xhEnsureToken', '_xhGet', '_khCheckAudio']) {
     code = code.replace(new RegExp('\\b' + name + '\\(', 'g'), name + '(sdk, ');
   }
@@ -29,11 +28,11 @@ function generateSourceHandler(config, platform, key, updateUrl) {
     .replace('/url/${apiSource}/${songId}/${quality}', '/url/${encodeURIComponent(apiSource)}/${encodeURIComponent(songId)}/${encodeURIComponent(quality)}');
   if (/axios|crypto-js|require\(/.test(code)) throw new Error('Unconverted source adapter');
   return code + '\n' + sdkTransport + `
-async function requestMusicUrl(item, quality, sdk) {
+async function requestMusicUrl(item, quality, sdk, originalItem = item) {
   const source = ${JSON.stringify(platform === 'qq' ? 'tx' : platform)};
-  let id = ${platform === 'qq' ? 'item.songmid' : platform === 'kg' ? '(quality === "flac" ? item.sqhash : quality === "320k" ? item["320hash"] : null) || item.hash || item.id' : 'item.id'};
+  let id = ${platform === 'qq' ? 'item.songmid' : platform === 'kg' ? config.apiType === 'ikun' ? 'originalItem.hash || originalItem.id' : '(quality === "flac" ? item.sqhash : quality === "320k" ? item["320hash"] : null) || item.hash || item.id' : 'item.id'};
   ${platform === 'kw' ? 'if (typeof id === "string") id = id.replace("MUSIC_", "");' : ''}
-  const result = await _requestSource(sdk, source, id, quality);
+  const result = await _requestSource(sdk, source, id, quality, originalItem);
   ${platform === 'am' ? 'return result;' : 'if (!result || Number(result.code) !== 200 || !result.url) return null;\n  return { url: result.url, ...(result.quality ? { quality: result.quality } : {}), ...(result.ekey ? { ekey: result.ekey } : {}) };'}
 }
 `;

@@ -29,3 +29,12 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 ## Kuwo artist images
 
 - Artist search `hts_PICPATH` can be a relative size/path such as `120/s4s56/58/291211030.jpg`; normalize it through `artistPicShort2Long` before returning `avatar`. Verified the resulting HTTPS starheads/500 JPEG with a real GET. Keep V1 and V2 exported-search regression coverage.
+
+## Ikun Kunyin media protocol
+
+- V1 and maintained V2 media requests use `POST /app/getUrl` with ordered JSON fields `platform`, `musicId`, `quality`, `authst`. The API card belongs in the body, not the media `X-API-Key` header. Apple catalog/lyrics/key-template `/music/*` calls retain their separate header authentication.
+- Match the November 29, 2026 HAR headers: `Content-Type: application/json`, `Accept-Encoding: gzip`, `User-Agent: okhttp/5.5.1`. Set Axios `Accept` to `undefined` to suppress its default without emitting a header through the native V2 JSON bridge. Leave `Host` and `Content-Length` to the transport.
+- Only `wy`/`wyy` swaps client `atmos` with upstream `atmos_plus`, and vice versa; reverse the returned quality as well. QQ/Kuwo and all other platforms keep the same names. WY metadata `je`/`jyeffect` is client `atmos`; `sk`/`sks.it=c51`/`sky` is client `atmos_plus`.
+- Send QQ `songmid`, Kuwo's ID without `MUSIC_`, and Kugou's original lowercase hash, not its quality-specific hash. Preserve the original KG item before host-facing quality selection; other sources keep their existing quality-hash behavior.
+- Keep nonempty string `ekey` only for QQ and Kuwo. Empty HAR fields do not imply encryption for WY, KG, or Apple.
+- Use replacement callbacks when injecting generated handlers: card strings containing JavaScript replacement tokens such as `$&` must survive exactly. URL-encode credential query parameters. Tests use fake cards and local HTTP capture; never commit captured cards or media URLs.

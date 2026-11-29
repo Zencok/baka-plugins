@@ -112,7 +112,8 @@ test('SSO daily IDs resolve in one batch and selected source always receives Has
   assert.ok(!calls[1].headers['X-API-KEY']);
   await plugin.getMediaSource(result.musicList[0],'128k');
   await plugin.getMediaSource(result.musicList[0],'flac');
-  assert.deepEqual(sourceCalls,[['kg',first,'128k'],['kg',flac,'flac']]);
+  assert.deepEqual(sourceCalls.map(args => args.slice(0, 3)),[['kg',first,'128k'],['kg',flac,'flac']]);
+  assert.ok(sourceCalls.every(args => args[3] === result.musicList[0]));
   assert.equal(calls.length,2);
   assert.ok(!calls.some(call=>call.url.includes('/api/source/kg/song')));
 });

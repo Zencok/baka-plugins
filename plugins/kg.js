@@ -1044,7 +1044,7 @@ async function getMediaSource(musicItem, quality) {
     let songId = quality === "flac" ? (musicItem.sqhash || musicItem.id)
       : quality === "320k" ? (musicItem["320hash"] || musicItem.id) : musicItem.id;
 
-    const res = await requestMusicUrl('kg', songId, qualityLevels[quality] || quality);
+    const res = await requestMusicUrl('kg', songId, qualityLevels[quality] || quality, musicItem);
 
     if (res.code === 200 && res.url) {
       return {
@@ -2479,7 +2479,7 @@ module.exports = {
   userVariables: [{key:"kg_user_id",name:"用户 ID",hint:"在 LyraMesh /connect 选择酷狗登录并复制连接码，用于个人每日推荐。"}],
   getHotSearch,
   platform: "酷狗音乐",
-  version: "1.3.9",
+  version: "1.4.0",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,

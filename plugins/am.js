@@ -97,7 +97,7 @@ function amKeyEndpoint(value) {
 
 module.exports = {
     platform: "Apple Music",
-    version: "0.1.0",
+    version: "0.1.1",
     author: "BakaMusic",
     srcUrl: UPDATE_URL,
     description: "Apple Music 音源",

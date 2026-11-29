@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.6",
+  version: "1.0.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2975,6 +2975,7 @@ function createOperations(sdk) {
         code: "authentication_required",
       });
     }
+    const originalMusicItem = musicItem;
     const songId =
       quality === "flac"
         ? musicItem.sqhash || musicItem.id
@@ -2982,7 +2983,7 @@ function createOperations(sdk) {
           ? musicItem["320hash"] || musicItem.id
           : musicItem.id;
     musicItem = { ...musicItem, id: songId, hash: songId };
-    const result = await requestMusicUrl(musicItem, quality, sdk);
+    const result = await requestMusicUrl(musicItem, quality, sdk, originalMusicItem);
     return typeof result === "string" ? { url: result, quality } : result;
   }
   let activeImport = null;
