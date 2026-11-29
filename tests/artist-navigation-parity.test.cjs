@@ -92,6 +92,30 @@ for (const format of ['v1', 'v2']) {
     if (format === 'v2') assert.equal(result.nextCursor, null);
   });
 }
+for (const format of ['v1', 'v2']) {
+  test(`public ${format} NetEase artist thumbnails bound unparameterized and existing-query images`, async () => {
+    for (const [input, expected] of [
+      ['https://p1.music.126.net/artist.png', 'https://p1.music.126.net/artist.png?param=500y500'],
+      ['https://p2.music.126.net/artist.png?param=120y120', 'https://p2.music.126.net/artist.png?param=500y500'],
+      ['https://p1.music.126.net/artist.png?foo=a%2Bb&param=999y999&bar=2#image', 'https://p1.music.126.net/artist.png?foo=a%2Bb&bar=2&param=500y500#image'],
+      ['https://p1.music.126.net/artist.png?param=500y500', 'https://p1.music.126.net/artist.png?param=500y500'],
+      ['https://other.test/artist.png?param=120y120', 'https://other.test/artist.png?param=120y120'],
+    ]) {
+      const { plugin, sdk } = load('wy', format, req => {
+        assert.equal(new URL(req.url).pathname, '/api/artist/3684');
+        return { artist: { id: 3684, name: 'Singer', img1v1Url: input } };
+      });
+      const entity = { id: '3684', type: 'artist', name: 'Singer' };
+      const result = format === 'v1' ? await plugin.getArtistInfo(entity) : await plugin.handlers.entities.get({ entity }, sdk);
+      assert.equal(result.avatar, expected);
+    }
+    const source = fs.readFileSync(path.join(__dirname, '../plugins', format === 'v2' ? 'v2' : '', 'wy.js'), 'utf8');
+    // All exposed artist-image paths use the same bounded normalization.
+    assert.equal((source.match(/avatar: pickWyArtistAvatar\(ar\)/g) || []).length, 2);
+    assert.match(source, /avatar: pickWyArtistAvatar\(_\)/);
+  });
+}
+
 test('Migu V2 preserves artist metadata instead of requesting song details', async () => {
   const { plugin, sdk } = load('mg', 'v2', () => { throw new Error('Artist is not a song'); });
   const entity = { id: '112', type: 'artist', name: 'Singer', avatar: 'https://fixture/artist.jpg', opaque: 'keep' };
@@ -111,6 +135,7 @@ test('artist metadata and malformed Migu template execute through native QuickJS
     const url = new URL(req.url, 'http://fixture'); calls.push(url.pathname);
     res.setHeader('Content-Type', 'application/json');
     if (url.pathname === '/kw') return res.end(JSON.stringify(kwBody));
+    if (url.pathname.startsWith('/wy/')) return res.end(JSON.stringify({ artist: { id: 3684, name: 'Singer', img1v1Url: 'https://p1.music.126.net/artist.png' } }));
     if (url.pathname === '/bili') return res.end(JSON.stringify({ code: 0, data: { card: { name: 'Uploader', face: 'http://i0.hdslb.com/face.jpg' } } }));
     if (url.pathname === '/kg-old') { res.statusCode = 503; return res.end('Unavailable'); }
     if (url.pathname === '/kg') return res.end(JSON.stringify({ status: 1, data: [{ author: [{ author_id: 3520, sizable_avatar: kgAvatar }] }] }));
@@ -119,8 +144,9 @@ test('artist metadata and malformed Migu template execute through native QuickJS
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    for (const [platform, id] of [['kw', '336'], ['bilibili', '546195'], ['kg', '3520'], ['mg', '112']]) {
+    for (const [platform, id] of [['kw', '336'], ['bilibili', '546195'], ['kg', '3520'], ['mg', '112'], ['wy', '3684']]) {
       const source = fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8')
+        .replace('https://music.163.com/api/artist/', base + '/wy/')
         .replace('https://search.kuwo.cn/r.s', base + '/kw')
         .replace('https://api.bilibili.com', base)
         .replace('/x/web-interface/card', '/bili')

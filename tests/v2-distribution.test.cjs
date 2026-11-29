@@ -173,7 +173,7 @@ test('every configured V2 source emits loadable SDK-only providers and correct q
       vm.runInNewContext(served.body, scope, { timeout: 1000 });
       const manifest = scope.module.exports.manifest;
       assert.equal(manifest.sourceId, platform + '.v1');
-      assert.equal(manifest.version, platform === 'kg' ? '1.0.8' : platform === 'kw' ? '1.1.2' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.6' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.6' : '1.0.4');
+      assert.equal(manifest.version, platform === 'kg' ? '1.0.8' : platform === 'kw' ? '1.1.2' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.6' : '1.0.4');
       if (config.plugins[platform + '.js']) assert.deepEqual(Array.from(manifest.supportedQualities), config.plugins[platform + '.js']);
       assert.doesNotMatch(served.body, /axios(?:_1)?\s*[.(]|crypto-js|require\(/);
     }

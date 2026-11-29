@@ -213,7 +213,7 @@ function formatMusicItem(_) {
   const singerList = artists.map(ar => ({
     id: ar.id,
     name: ar.name,
-    avatar: ar.img1v1Url || ar.picUrl || "",
+    avatar: pickWyArtistAvatar(ar),
   }));
 
   return {
@@ -241,7 +241,7 @@ async function formatMusicItemWithQuality(_, qualityInfo = {}) {
   const singerList = artists.map(ar => ({
     id: ar.id,
     name: ar.name,
-    avatar: ar.img1v1Url || ar.picUrl || "",
+    avatar: pickWyArtistAvatar(ar),
   }));
 
   return {
@@ -563,7 +563,7 @@ async function searchArtist(query, page) {
     data: res.result.artists.map((_) => ({
       name: _.name,
       id: _.id,
-      avatar: _.img1v1Url,
+      avatar: pickWyArtistAvatar(_),
       songCount: _.musicSize,
       albumCount: _.albumSize,
     })),
@@ -1495,6 +1495,23 @@ function getMusicDetailPageUrl(musicItem) {
   return songId ? `https://music.163.com/#/song?id=${songId}` : "";
 }
 
+function normalizeWyArtistImage(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  const raw = value.trim();
+  // The original CDN supports thumbnailing; full-size artist PNGs can exceed
+  // the client's bounded artwork download even when the URL is valid.
+  if (!/^(?:https?:)?\/\/[^/?#]+\.music\.126\.net\//i.test(raw)) return raw;
+  const hashAt = raw.indexOf("#");
+  const hash = hashAt < 0 ? "" : raw.slice(hashAt);
+  const main = hashAt < 0 ? raw : raw.slice(0, hashAt);
+  const queryAt = main.indexOf("?");
+  const base = queryAt < 0 ? main : main.slice(0, queryAt);
+  const parts = queryAt < 0 ? [] : main.slice(queryAt + 1).split("&").filter(Boolean);
+  const query = parts.filter(part => !/^param=/i.test(part));
+  query.push("param=500y500");
+  return base + "?" + query.join("&") + hash;
+}
+
 function pickWyArtistAvatar(artist) {
   if (!artist || typeof artist !== "object") return "";
   const candidates = [
@@ -1509,8 +1526,7 @@ function pickWyArtistAvatar(artist) {
     if (!raw || typeof raw !== "string") continue;
     if (raw.includes("5639395138885805")) continue;
     if (raw.includes("default")) continue;
-    // Prefer larger cover when size token exists
-    return raw.replace(/param=\d+y\d+/i, "param=300y300");
+    return normalizeWyArtistImage(raw);
   }
   return "";
 }
@@ -1648,7 +1664,7 @@ module.exports = {
   getHotSearch,
   platform: "网易云音乐",
   author: "BakaMusic",
-  version: "1.2.1",
+  version: "1.2.2",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-store",

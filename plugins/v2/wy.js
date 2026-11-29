@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.6",
+  version: "1.0.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -548,7 +548,7 @@ function createOperations(sdk) {
     const singerList = artists.map((ar) => ({
       id: ar.id,
       name: ar.name,
-      avatar: ar.img1v1Url || ar.picUrl || "",
+      avatar: pickWyArtistAvatar(ar),
     }));
 
     return {
@@ -580,7 +580,7 @@ function createOperations(sdk) {
     const singerList = artists.map((ar) => ({
       id: ar.id,
       name: ar.name,
-      avatar: ar.img1v1Url || ar.picUrl || "",
+      avatar: pickWyArtistAvatar(ar),
     }));
 
     return {
@@ -929,7 +929,7 @@ function createOperations(sdk) {
       data: res.result.artists.map((_) => ({
         name: _.name,
         id: _.id,
-        avatar: _.img1v1Url,
+        avatar: pickWyArtistAvatar(_),
         songCount: _.musicSize,
         albumCount: _.albumSize,
       })),
@@ -1866,6 +1866,23 @@ function createOperations(sdk) {
     return songId ? `https://music.163.com/#/song?id=${songId}` : "";
   }
 
+  function normalizeWyArtistImage(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    const raw = value.trim();
+    // The original CDN supports thumbnailing; full-size artist PNGs can exceed
+    // the client's bounded artwork download even when the URL is valid.
+    if (!/^(?:https?:)?\/\/[^/?#]+\.music\.126\.net\//i.test(raw)) return raw;
+    const hashAt = raw.indexOf("#");
+    const hash = hashAt < 0 ? "" : raw.slice(hashAt);
+    const main = hashAt < 0 ? raw : raw.slice(0, hashAt);
+    const queryAt = main.indexOf("?");
+    const base = queryAt < 0 ? main : main.slice(0, queryAt);
+    const parts = queryAt < 0 ? [] : main.slice(queryAt + 1).split("&").filter(Boolean);
+    const query = parts.filter(part => !/^param=/i.test(part));
+    query.push("param=500y500");
+    return base + "?" + query.join("&") + hash;
+  }
+
   function pickWyArtistAvatar(artist) {
     if (!artist || typeof artist !== "object") return "";
     const candidates = [
@@ -1880,8 +1897,7 @@ function createOperations(sdk) {
       if (!raw || typeof raw !== "string") continue;
       if (raw.includes("5639395138885805")) continue;
       if (raw.includes("default")) continue;
-      // Prefer larger cover when size token exists
-      return raw.replace(/param=\d+y\d+/i, "param=300y300");
+      return normalizeWyArtistImage(raw);
     }
     return "";
   }
