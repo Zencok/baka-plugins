@@ -1091,9 +1091,9 @@ async function getMusicComments(musicItem, page = 1, request = {}) {
   const isEnd = root ? body.data.replies.length < pageSize || (total != null && page * pageSize >= total) : Boolean(body.data.cursor?.is_end);
   if (!root && !isEnd && (typeof nextOffset !== "string" || !nextOffset || nextOffset.length > 512 || nextOffset === state.replyOffset)) throw new Error("Provider comment cursor did not advance");
   const pins = !root && page === 1
-    ? (Array.isArray(body.data.top_replies) ? body.data.top_replies : [body.data.top?.upper]).filter(item => item && item.rpid != null)
+    ? [...(Array.isArray(body.data.top_replies) ? body.data.top_replies : []), body.data.top?.upper].filter(item => item && item.rpid != null)
     : [];
-  if (pins.length > 20) throw new Error("Provider returned malformed pinned comments");
+  if (pins.length > 21) throw new Error("Provider returned malformed pinned comments");
   const seen = new Set();
   const rows = [...pins, ...body.data.replies].filter(item => {
     const id = String(item.rpid);

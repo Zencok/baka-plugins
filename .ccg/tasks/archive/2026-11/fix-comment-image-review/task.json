@@ -1,0 +1,1 @@
+{"id":"fix-comment-image-review","title":"Resolve public comment image review warnings","status":"completed","complexity":"M","risk":"medium","domain":"plugins","currentPhase":"completed","nextAction":"Root performs final review; no push or deployment by this worker","createdAt":"2026-11-29T00:00:00Z","validation":{"tests":593,"passed":569,"skipped":24,"failed":0}}

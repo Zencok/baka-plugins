@@ -29,7 +29,11 @@ test('observed public image shapes survive the real native QuickJS HTTP SDK', { 
       if (platform === 'kg') item.content = '';
       if (platform === 'kw') item.msg = '';
       body = response(platform, 'hot', [item]);
-      if (platform === 'bilibili') { body.data.replies = []; body.data.top_replies = [item]; }
+      if (platform === 'kg') {
+        item.pid = '99'; item.pcontent = '';
+        body.list.push({ ...item, id: '99', pid: '0' });
+      }
+      if (platform === 'bilibili') { body.data.replies = []; body.data.top_replies = []; body.data.top = { upper: item }; }
     }
     reply.setHeader('Content-Type', 'application/json');
     reply.end(JSON.stringify(body));
@@ -51,6 +55,7 @@ test('observed public image shapes survive the real native QuickJS HTTP SDK', { 
       const result = JSON.parse(fs.readFileSync(output, 'utf8'));
       assert.equal(result.items[0].comment, '');
       assert.deepEqual(result.items[0].images, expectedImages[platform]);
+      if (platform === 'kg') assert.deepEqual(result.items[0].quote.images, expectedImages.kg);
     }
   } finally {
     await new Promise(resolve => server.close(resolve));
@@ -64,6 +69,56 @@ const expectedImages = {
   kw: [{ url: 'http://fixture.test/kw_o.jpg', thumbnailUrl: 'http://fixture.test/kw_300x224.jpg' }],
   bilibili: [{ url: 'http://fixture.test/bili.png', width: 1086, height: 1448 }],
 };
+for (const version of [1, 2]) {
+  test(`KG V${version}: pid resolves pictured quotes from this response including image-only parents`, async () => {
+    for (const pcontent of ['', 'Quoted text']) {
+      const parent = { ...row('kg', '99', false), ...imageFixtures.kg, content: '' };
+      const child = { ...row('kg', '100', false), pid: 99, pcontent, puser: 'Parent' };
+      const nested = { ...row('kg', '101', false), pid: '99', pcontent: '' };
+      child.replys = [nested];
+      const unknown = { ...row('kg', '102', false), pid: 'missing', pcontent: '' };
+      const loaded = load('kg', version, () => response('kg', 'hot', [child, parent, unknown]));
+      const page = await loaded.list({});
+      const items = page.items || page.data;
+      assert.equal(items[0].quote.id, '99');
+      assert.equal(items[0].quote.comment, pcontent);
+      assert.deepEqual(plain(items[0].quote.images), expectedImages.kg);
+      assert.deepEqual(plain(items[0].replies[0].quote.images), expectedImages.kg);
+      assert.equal(items[2].quote, undefined);
+    }
+  });
+  test(`KW V${version}: direct signed image URLs retain every encoded path and query byte`, async () => {
+    for (const encoded of [false, true]) {
+      const url = 'http://fixture.test/a%2Fb.jpg?token=a%26b%3Dc&sig=x%2Fy%2Bz';
+      const thumb = 'https://fixture.test/small%2Fimg.jpg?sign=a%26b%2Fz';
+      const item = { ...row('kw', '100', false), bpic: encoded ? encodeURIComponent(url) : url, mpic: encoded ? encodeURIComponent(thumb) : thumb };
+      const loaded = load('kw', version, () => response('kw', 'hot', [item]));
+      const page = await loaded.list({});
+      assert.deepEqual(plain((page.items || page.data)[0].images), [{ url, thumbnailUrl: thumb }]);
+    }
+  });
+  for (const empty of [false, true]) test(`Bilibili V${version}: upper pin merges with ${empty ? 'empty' : 'full'} top_replies and all ordinary rows`, async () => {
+    for (const limit of [7, 20]) {
+      const pins = empty ? [] : Array.from({ length: 20 }, (_, index) => row('bilibili', String(300 + index), false));
+      const upper = { ...row('bilibili', '99', false), ...imageFixtures.bilibili };
+      const ordinary = Array.from({ length: 20 }, (_, index) => row('bilibili', String(200 + index), false));
+      const loaded = load('bilibili', version, () => {
+        const body = response('bilibili', 'hot', ordinary);
+        body.data.top_replies = pins;
+        body.data.top = { upper };
+        return body;
+      });
+      let page = await loaded.list({ limit });
+      const collected = [...(page.items || page.data)];
+      while (version === 2 && page.nextCursor) {
+        page = await loaded.list({ limit, cursor: page.nextCursor });
+        collected.push(...page.items);
+      }
+      assert.deepEqual(collected.map(item => item.id), [...pins.map(item => item.rpid), upper.rpid, ...ordinary.map(item => item.rpid)]);
+      assert.deepEqual(plain(collected.find(item => item.id === '99').images), expectedImages.bilibili);
+    }
+  });
+}
 for (const version of [1, 2]) for (const sort of ['hot', 'latest']) {
   test(`bilibili V${version}: ${sort} pinned images survive slicing without duplicating or losing ordinary rows`, async () => {
     const pin = { ...row('bilibili', '99', false), ...imageFixtures.bilibili };

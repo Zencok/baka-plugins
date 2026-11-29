@@ -253,7 +253,7 @@ function commentMeta(item, entity, total) {
 function commentPageResult(result, request) {
   const state = pageState(request.cursor);
   const items = result.data;
-  if (!Array.isArray(items) || items.length > 40 || (!items.length && result.isEnd === false) ||
+  if (!Array.isArray(items) || items.length > 41 || (!items.length && result.isEnd === false) ||
       (state.offset > 0 && state.offset >= items.length)) throw new Error("Provider comment pagination did not advance");
   const end = Math.min(items.length, state.offset + pageLimit(request));
   let nextCursor = null;
@@ -1858,9 +1858,9 @@ function createOperations(sdk) {
     const isEnd = root ? body.data.replies.length < pageSize || (total != null && page * pageSize >= total) : Boolean(body.data.cursor?.is_end);
     if (!root && !isEnd && (typeof nextOffset !== "string" || !nextOffset || nextOffset.length > 512 || nextOffset === state.replyOffset)) throw new Error("Provider comment cursor did not advance");
     const pins = !root && page === 1
-      ? (Array.isArray(body.data.top_replies) ? body.data.top_replies : [body.data.top?.upper]).filter(item => item && item.rpid != null)
+      ? [...(Array.isArray(body.data.top_replies) ? body.data.top_replies : []), body.data.top?.upper].filter(item => item && item.rpid != null)
       : [];
-    if (pins.length > 20) throw new Error("Provider returned malformed pinned comments");
+    if (pins.length > 21) throw new Error("Provider returned malformed pinned comments");
     const seen = new Set();
     const rows = [...pins, ...body.data.replies].filter(item => {
       const id = String(item.rpid);
