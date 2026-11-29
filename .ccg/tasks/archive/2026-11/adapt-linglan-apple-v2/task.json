@@ -1,0 +1,14 @@
+{
+  "id": "adapt-linglan-apple-v2",
+  "title": "Adapt Linglan Apple Music to public Baka V2 distribution and native playback",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "high",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "No pending implementation work; task archived",
+  "createdAt": "2026-11-29T07:02:46.1190404Z",
+  "branch": "main",
+  "completedAt": "2026-11-29T08:10:46Z",
+  "implementationCommit": "25c70267de87241a47b453be1fe0c9b835f5624d"
+}
