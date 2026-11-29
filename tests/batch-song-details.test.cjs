@@ -10,20 +10,20 @@ function load(file, start, end, globals) {
 }
 test('KW batches 205 unique IDs, matches reordered responses by ID and preserves existing data',async()=>{
  const batches=[];
- const context=load('kw.js','async function getKuwoBatchDetails','function formatKuwoPlaylistItem',{
+ const context=load('kw.js','function kuwoDetailBatches','function formatKuwoPlaylistItem',{
   axios_1:{default:{get:async(url,{params})=>{assert.match(url,/musicpay/);const ids=params.ids.split(',');batches.push(ids);return {data:{songs:ids.toReversed().map(id=>({id,N_MINFO:'flac',albumPic:'https://cover/120/a',album:'album',duration:200}))}}}}},
   parseKuWoQualityInfo:value=>value?{flac:{size:10}}:{},ensureQualities:x=>x,
  });
  const items=Array.from({length:205},(_,i)=>({id:String(i+1),title:`song${i}`,qualities:{'320k':{}},mv:'mv'}));
  items[0].artwork='original';
  const result=await context.enrichKuwoMusicItems([...items,items[0]]);
- assert.deepEqual(batches.map(b=>b.length),[100,100,5]);
+ assert.deepEqual(batches.map(b=>b.length),[205]);
  assert.equal(result.length,206);assert.equal(result[0].artwork,'original');
  assert.equal(result[204].id,'205');assert.equal(result[204].mv,'mv');
  assert.equal(result[204].artwork,'https://cover/500/a');assert.ok(result[204].qualities.flac);assert.ok(result[204].qualities['320k']);
 });
 test('KW optional detail failure preserves imported items and never searches by title',async()=>{
- const context=load('kw.js','async function getKuwoBatchDetails','function formatKuwoPlaylistItem',{
+ const context=load('kw.js','function kuwoDetailBatches','function formatKuwoPlaylistItem',{
  axios_1:{default:{get:async url=>{assert.match(url,/musicpay/);throw Error('offline')}}},parseKuWoQualityInfo:()=>({}),ensureQualities:x=>x});
  const item={id:'123',title:'same title',qualities:{flac:{}}};
  const result=await context.enrichKuwoMusicItems([item]);assert.equal(result[0],item);

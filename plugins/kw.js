@@ -159,23 +159,57 @@ function getPicByRid(rid) {
   .catch(() => null);
 }
 
+function kuwoDetailBatches(ids) {
+  const unique = [...new Set(ids.map(id => String(id ?? "").replace(/^MUSIC_/, ""))
+    .filter(id => /^[1-9]\d{0,19}$/.test(id)))];
+  const batches = [];
+  let batch = [], encodedBytes = 0;
+  for (const id of unique) {
+    const added = id.length + (batch.length ? 3 : 0);
+    // GET limit is512KiB;2000 is a tested initial response/memory budget, not an API ID limit.
+    if (batch.length && (batch.length >= 2000 || encodedBytes + added > 520000)) {
+      batches.push(batch); batch = []; encodedBytes = 0;
+    }
+    encodedBytes += id.length + (batch.length ? 3 : 0);
+    batch.push(id);
+  }
+  if (batch.length) batches.push(batch);
+  return batches;
+}
+
 async function getKuwoBatchDetails(ids) {
-  const unique = [...new Set(ids.map(id => String(id || '').replace(/^MUSIC_/, '')).filter(id => /^\d+$/.test(id)))];
   const details = new Map();
-  for (let i = 0; i < unique.length; i += 100) {
-    const batch = unique.slice(i, i + 100);
+  const batches = kuwoDetailBatches(ids).map(ids => ({ ids, retries: 0 }));
+  for (let index = 0; index < batches.length; index++) {
+    const { ids: batch } = batches[index];
     try {
-      const response = await axios_1.default.get('https://musicpay.kuwo.cn/music.pay', {
-        params: { ver: 'MUSIC_9.1.1.2_BCS2', src: 'mbox', op: 'query', signver: 'new',
-          action: 'play', ids: batch.join(','), accttype: 1, appuid: 38668888 },
-        headers: { 'User-Agent': 'okhttp/3.10.0' }, timeout: 10000,
+      const response = await axios_1.default.get("https://musicpay.kuwo.cn/music.pay", {
+        params: { ver: "MUSIC_9.1.1.2_BCS2", src: "mbox", op: "query", signver: "new",
+          action: "play", ids: batch.join(","), accttype: 1, appuid: 38668888 },
+        headers: { "User-Agent": "okhttp/3.10.0" }, timeout: 15000,
       });
-      if (!Array.isArray(response.data?.songs)) continue;
+      if (!Array.isArray(response.data?.songs)) throw new Error("Invalid Kuwo batch detail response");
+      const requested = new Set(batch);
       for (const song of response.data.songs) {
-        if (song && batch.includes(String(song.id))) details.set(String(song.id), song);
+        const id = String(song?.id ?? "").replace(/^MUSIC_/, "");
+        if (!requested.has(id)) continue;
+        // Keep metadata only; discard authorization/audio payloads before retaining this batch.
+        const detail = {};
+        for (const key of ["id", "name", "NAME", "songName", "artist", "ARTIST", "artistid", "artistId", "ARTISTID", "allartistid", "ALLARTISTID", "aartistid", "album", "ALBUM", "albumid", "albumId", "ALBUMID", "albumPic", "albumpic", "pic", "duration", "DURATION", "songtime", "song_duration", "formats", "FORMATS", "N_MINFO", "n_minfo", "MINFO", "minfo", "nMInfo", "qualities", "mv", "mvId", "MVID", "mvid", "vid", "mkvrid", "mvpayinfo", "MVPIC", "hts_MVPIC", "web_artistpic_short"])
+          if (Object.prototype.hasOwnProperty.call(song, key)) detail[key] = song[key];
+        details.set(id, detail);
       }
     } catch (error) {
-      console.error('[KW] Batch detail lookup failed:', error.message);
+      const oversized = error == null || error?.name === "InternalError" ||
+        /response exceeds|out of memory|allocation|HTTP (?:413|414|431)/i.test(String(error?.message ?? error)) ||
+        [413, 414, 431].includes(error?.response?.status);
+      if (oversized && batch.length > 64) {
+        const middle = Math.ceil(batch.length / 2);
+        batches.splice(index + 1, 0, { ids: batch.slice(0, middle), retries: 0 },
+          { ids: batch.slice(middle), retries: 0 });
+      } else {
+        console.error("[Kuwo] Batch details unavailable");
+      }
     }
   }
   return details;
@@ -1040,93 +1074,36 @@ async function getMvSource(musicItem, videoQuality = "1080p") {
 }
 
 async function getMusicInfo(musicBase) {
-  if (musicBase.artwork && musicBase.qualities && Object.keys(musicBase.qualities).length > 0) {
-    const mvId = normalizeKuwoMvId(musicBase.mvId || musicBase.mv || musicBase.mvid);
+  const identity = musicBase.id ?? musicBase.rid;
+  const rid = String(identity ?? "").replace(/^MUSIC_/, "");
+  if (!/^\d+$/.test(rid)) return null;
 
-    return {
-      id: musicBase.id,
-      title: musicBase.title,
-      artist: musicBase.artist,
-      album: musicBase.album,
-      albumId: musicBase.albumId,
-      artwork: musicBase.artwork,
-      qualities: musicBase.qualities,
-      mv: mvId,
-      mvId,
-      mvSongId: musicBase.mvSongId || musicBase.id,
-      mvArtwork: musicBase.mvArtwork,
-      platform: '酷我音乐',
-    };
-  }
-
-  const rid = musicBase.id || musicBase.rid;
-  if (!rid) {
-    return null;
-  }
-
-  try {
-    const [infoRes, artworkFromPicServer] = await Promise.all([
-      axios_1.default.get("http://m.kuwo.cn/newh5/singles/songinfoandlrc", {
-        params: {
-          musicId: rid,
-          httpStatus: 1,
-        },
-      }),
-      getPicByRid(rid).catch(() => null)
-    ]);
-
-    if (!infoRes.data || infoRes.data.status !== 200 || !infoRes.data.data || !infoRes.data.data.songinfo) {
-      return null;
-    }
-
-    const info = infoRes.data.data.songinfo;
-    const songName = info.songName ? he.decode(info.songName) : '';
-    const artist = info.artist ? he.decode(info.artist) : '';
-
-    let qualities = {};
-    try {
-      qualities = await getQualityByMusicId(rid, songName, artist);
-    } catch (e) {}
-
-    if (Object.keys(qualities).length === 0) {
-      qualities = ensureQualities({
-        '128k': {},
-        '320k': {},
-        ...(info.hasLossless ? { flac: {} } : {}),
-      });
-    }
-
-    let artwork = artworkFromPicServer;
-    if (!artwork) {
-      artwork = info.pic;
-      if (artwork && artwork.includes("starheads/")) {
-        artwork = artwork.replace(/starheads\/\d+/, "starheads/800");
-      } else if (artwork && artwork.includes("albumcover/")) {
-        artwork = artwork.replace(/albumcover\/\d+/, "albumcover/800");
-      }
-    }
-
-    const mvId = normalizeKuwoMvId(info.mvpayinfo?.vid || info.MVID || info.mvid);
-
-    return {
-      id: rid,
-      title: songName || undefined,
-      artist: artist || undefined,
-      album: info.album ? he.decode(info.album) : undefined,
-      albumId: info.albumId,
-      artwork: artwork,
-      duration: info.duration,
-      qualities: ensureQualities(qualities),
-      mv: mvId,
-      mvId,
-      mvSongId: String(rid),
-      mvArtwork: info.MVPIC || info.hts_MVPIC || undefined,
-      platform: '酷我音乐',
-    };
-  } catch (error) {
-    console.error('[酷我] getMusicInfo 错误:', error.message);
-    return null;
-  }
+  const details = await getKuwoBatchDetails([rid]);
+  const info = details.get(rid);
+  // A pay authorization row can contain only id/audio/token; it is not song metadata.
+  const name = info?.name || info?.songName;
+  if (!info || typeof name !== "string" || !name.trim()) return null;
+  const minfo = info.N_MINFO ?? info.n_minfo ?? info.MINFO ?? info.minfo;
+  const qualities = typeof minfo === "string"
+    ? parseKuWoQualityInfo(minfo.replace(/(^|;)(?=bitrate:)/g, "$1level:0,"))
+    : {};
+  const mvId = normalizeKuwoMvId(info.mvpayinfo?.vid ?? info.MVID ?? info.mvid ?? info.mkvrid ?? musicBase.mvId ?? musicBase.mv);
+  return withKuwoArtists({
+    id: identity,
+    title: he.decode(name),
+    album: he.decode(info.album || ""),
+    albumId: info.albumid ?? info.albumId,
+    artwork: (info.albumPic ?? info.albumpic ?? info.pic ?? musicBase.artwork ?? "").replace(/\/120\//, "/500/"),
+    duration: getDurationSeconds(info),
+    qualities,
+    nMInfo: typeof minfo === "string" ? minfo : undefined,
+    formats: info.formats,
+    mv: mvId,
+    mvId,
+    mvSongId: rid,
+    mvArtwork: info.MVPIC || info.hts_MVPIC || musicBase.mvArtwork,
+  }, he.decode(info.artist || ""), info.artistid ?? info.artistId, "",
+     info.allartistid || info.ALLARTISTID || info.aartistid);
 }
 
 async function getLyric(musicItem) {
@@ -2016,7 +1993,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.7",
+  version: "1.2.8",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

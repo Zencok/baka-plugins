@@ -79,7 +79,7 @@ try:
     assert [track['id'] for track in result['musicList']] == [str(i) for i in range(1, 766)]
     assert result['worksNum'] == 768
     assert len([r for r in requests if r.get('op') == ['pl3_getlist']]) == 1
-    assert len([r for r in requests if r.get('op') == ['query']]) == 8
+    assert len([r for r in requests if r.get('op') == ['query']]) == 1
     assert not failures, failures
     print('Native Kuwo import passed: 765 exact snapshot members, source worksNum768, one source fetch, original query retained')
 finally:
