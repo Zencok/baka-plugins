@@ -1337,6 +1337,23 @@ async function getArtistAlbumWorks(artistItem, page) {
   };
 }
 
+async function getArtistInfo(artistItem = {}) {
+  const id = String(artistItem.id || artistItem.artistId || "");
+  if (!/^[1-9]\d*$/.test(id)) return artistItem;
+  const response = await axios_1.default.get("https://search.kuwo.cn/r.s", {
+    params: { stype: "artistinfo", artistid: id, pcjson: 1, encoding: "utf8" }, timeout: 10000,
+  });
+  const raw = response.data;
+  if (!raw || typeof raw !== "object" || typeof raw.name !== "string") {
+    throw new Error("Provider artist details unavailable");
+  }
+  const avatar = artistPicShort2Long(raw.pic) || artistItem.avatar || "";
+  return { ...artistItem, id, name: he.decode(raw.name || artistItem.name || ""), avatar,
+    ...artistWorksItem({}, "music", raw.musicnum),
+    ...artistWorksItem({}, "album", raw.albumnum),
+  };
+}
+
 async function getArtistWorks(artistItem, page, type) {
   if (type === "music") {
     return getArtistMusicWorks(artistItem, page);
@@ -1993,7 +2010,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.8",
+  version: "1.2.9",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
@@ -2033,6 +2050,7 @@ module.exports = {
   getLyric,
   getAlbumInfo,
   getArtistWorks,
+  getArtistInfo,
   importMusicSheet,
   getMusicSheetInfo,
   getRecommendSheetTags,

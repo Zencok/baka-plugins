@@ -1635,7 +1635,7 @@ async function getArtistInfo(artistItem) {
       })
     ).data;
     if (!res || res.status !== 1 || !res.data) {
-      return null;
+      return kgFillArtistImage({ ...artistItem, id: String(artistItem.id) });
     }
     const d = res.data;
     const avatar = kgImage(d.imgurl, d.sizable_avatar, artistItem.avatar);
@@ -1651,7 +1651,7 @@ async function getArtistInfo(artistItem) {
     });
   } catch (e) {
     console.error("[酷狗] 获取歌手详情失败:", e?.message || e);
-    return null;
+    return kgFillArtistImage({ ...artistItem, id: String(artistItem.id) });
   }
 }
 
@@ -2479,7 +2479,7 @@ module.exports = {
   userVariables: [{key:"kg_user_id",name:"用户 ID",hint:"在 LyraMesh /connect 选择酷狗登录并复制连接码，用于个人每日推荐。"}],
   getHotSearch,
   platform: "酷狗音乐",
-  version: "1.4.0",
+  version: "1.4.1",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,

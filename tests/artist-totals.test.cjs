@@ -149,7 +149,7 @@ for (const file of jooxFiles) optional(file, 'JOOX totals describe the artist, n
 });
 
 test('Migu never labels artist-filtered search totals as exact artist album counts', async () => {
-  const f = load(distributed('mg.js'), ['getArtistWorks', 'getArtistAlbumWorks'], {
+  const f = load(distributed('mg.js'), ['parseMiguArtistPage', 'getArtistWorks', 'getArtistAlbumWorks'], {
     axios_1: { default: { get: async () => ({ data: { code: '000000', data: {
       totalCount: 603, contentItemList: [{ itemList: [] }],
     } } }) } },

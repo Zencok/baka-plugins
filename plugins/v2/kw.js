@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.1",
+  version: "1.1.2",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1655,6 +1655,23 @@ function createOperations(sdk) {
     };
   }
 
+  async function getArtistInfo(artistItem = {}) {
+    const id = String(artistItem.id || artistItem.artistId || "");
+    if (!/^[1-9]\d*$/.test(id)) return artistItem;
+    const response = await httpGet("https://search.kuwo.cn/r.s", {
+      params: { stype: "artistinfo", artistid: id, pcjson: 1, encoding: "utf8" }, timeout: 10000,
+    });
+    const raw = response.data;
+    if (!raw || typeof raw !== "object" || typeof raw.name !== "string") {
+      throw new Error("Provider artist details unavailable");
+    }
+    const avatar = artistPicShort2Long(raw.pic) || artistItem.avatar || "";
+    return { ...artistItem, id, name: sdk.text.decodeHtml(raw.name || artistItem.name || ""), avatar,
+      ...artistWorksItem({}, "music", raw.musicnum),
+      ...artistWorksItem({}, "album", raw.albumnum),
+    };
+  }
+
   async function getArtistWorks(artistItem, page, type) {
     if (type === "music") {
       return getArtistMusicWorks(artistItem, page);
@@ -2421,11 +2438,11 @@ function createOperations(sdk) {
   }
   return {
     search,
-    entity: (entity) => getMusicInfo(entity),
+    entity: (entity) => entityKind(entity) === "artist" ? getArtistInfo(entity) : getMusicInfo(entity),
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
       if (snapshot) return snapshot.entity;
-      if (entityKind(entity) === "artist") return entity;
+      if (entityKind(entity) === "artist") return getArtistInfo(entity);
       const result = await (entityKind(entity) === "chart"
         ? getTopListDetail(entity, 1)
         : entityKind(entity) === "album"
