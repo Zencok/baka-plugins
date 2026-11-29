@@ -1,0 +1,15 @@
+{
+  "id": "migrate-ikun-kunyin-protocol",
+  "title": "Migrate ikun V1 and V2 media requests to the Kunyin App protocol",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "high",
+  "domain": "backend",
+  "currentPhase": "completed",
+  "nextAction": "Archived; local commits ready for review",
+  "createdAt": "2026-11-29T06:20:30.149Z",
+  "branch": "main",
+  "updatedAt": "2026-11-29T06:40:18.369787+00:00",
+  "completedAt": "2026-11-29T06:45:07.050581+00:00",
+  "implementationCommit": "fe7f1eb61c11282e5a62ca510eb8f46e175a67a4"
+}
