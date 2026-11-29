@@ -1,0 +1,1 @@
+Replace public V1/V2 H5 song details and cache shortcut with exact-ID musicpay. Keep family-specific media contract and lyric fallback separate. Use deduplicated bulk details where lists require enrichment; measure real transport/runtime bounds rather than treating765 asAPIlimit. Preserve typedidentity, nativezero/empty metadata and sizes; droprawauthorization fields.
