@@ -1,0 +1,12 @@
+{
+  "status": "completed",
+  "nextAction": "Archived after primary deployment and native artifact verification",
+  "complexity": "M",
+  "currentPhase": "completed",
+  "domain": "plugins",
+  "branch": "main",
+  "id": "public-kuwo-musicpay-details",
+  "createdAt": "2026-11-29T09:21:43.4156474Z",
+  "risk": "medium",
+  "title": "Use exact-ID musicpay details for public Kuwo"
+}
