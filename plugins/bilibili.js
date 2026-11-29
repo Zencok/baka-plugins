@@ -730,6 +730,18 @@ function artistWorksItem(artist, type, ...totals) {
   return item;
 }
 
+async function getArtistInfo(artistItem = {}) {
+  const id = String(artistItem.id || artistItem.mid || "");
+  if (!/^[1-9]\d*$/.test(id)) return artistItem;
+  const body = await rawApiGet("/x/web-interface/card", { mid: id });
+  const card = body?.data?.card;
+  if (body?.code !== 0 || !card) throw new Error("Provider artist details unavailable");
+  return { ...artistItem, id, name: decodeHtml(card.name || artistItem.name || ""),
+    avatar: normalizeImage(card.face) || artistItem.avatar || "",
+    description: card.sign || "", fans: card.fans,
+  };
+}
+
 async function getArtistWorks(artistItem = {}, page = 1, type = "music") {
   const mid = String(artistItem.id || artistItem.mid || "");
   if (!mid || (type && type !== "music" && type !== "album")) return { isEnd: true, data: [] };
@@ -1132,7 +1144,7 @@ module.exports = {
   getHotSearch,
   platform: "bilibili",
   author: "BakaMusic",
-  version: "2.1.3",
+  version: "2.1.4",
   appVersion: ">=0.1.0-alpha.0",
   srcUrl: "https://music.cwo.cc.cd/plugins/bilibili.js",
   cacheControl: "no-cache",
@@ -1173,6 +1185,7 @@ module.exports = {
   getLyric,
   getAlbumInfo,
   getArtistWorks,
+  getArtistInfo,
   importMusicSheet,
   importMusicItem,
   getMusicSheetInfo,

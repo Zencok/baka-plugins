@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "mg.v1",
   id: "cc.baka.mg",
   name: "咪咕音乐",
-  version: "1.0.6",
+  version: "1.0.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2218,6 +2218,18 @@ function createOperations(sdk) {
     return item;
   }
 
+  function parseMiguArtistPage(value) {
+    if (typeof value !== "string") return value;
+    try { return JSON.parse(value); } catch (_) {
+      // Original template emits unescaped JSON inside the unused subTitle1 string.
+      // Repair that field only, preserving song identity and all playable metadata.
+      return JSON.parse(value.replace(/,\s*"subTitle1"\s*:\s*"([\s\S]*?)"(?=\s*,\s*"actionUrl"\s*:)/g, (_, subtitle) => {
+        if (/"(?:song|subTitle1)"\s*:/.test(subtitle)) throw new Error("Provider artist page is malformed");
+        return "";
+      }));
+    }
+  }
+
   async function getArtistWorks(artistItem, page, type) {
     if (type === "music") {
       try {
@@ -2230,22 +2242,10 @@ function createOperations(sdk) {
               needSimple: "01",
               pageNumber: page,
             },
-            transformResponse: [
-              (data) => {
-                if (typeof data === "string") {
-                  try {
-                    const fixedData = data.replace(/,\"subTitle1\":\s*\"[^}]*\}[^}]*\}\"/g, "");
-                    return JSON.parse(fixedData);
-                  } catch (e) {
-                    sdk.log.error("[咪咕] JSON 解析失败:", e.message);
-                    return { code: "ERROR", data: {} };
-                  }
-                }
-                return data;
-              },
-            ],
           },
         );
+
+        res.data = parseMiguArtistPage(res.data);
 
         if (res.data?.code === "000000" && Array.isArray(res.data.data?.contentItemList)) {
           const content = res.data.data;
@@ -3334,7 +3334,7 @@ function createOperations(sdk) {
   }
   return {
     search,
-    entity: (entity) => getMusicInfo(entity),
+    entity: (entity) => entityKind(entity) === "artist" ? entity : getMusicInfo(entity),
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
       if (snapshot) return snapshot.entity;

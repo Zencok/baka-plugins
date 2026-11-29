@@ -1747,6 +1747,18 @@ function artistWorksItem(artist, type, ...totals) {
   return item;
 }
 
+function parseMiguArtistPage(value) {
+  if (typeof value !== "string") return value;
+  try { return JSON.parse(value); } catch (_) {
+    // Original template emits unescaped JSON inside the unused subTitle1 string.
+    // Repair that field only, preserving song identity and all playable metadata.
+    return JSON.parse(value.replace(/,\s*"subTitle1"\s*:\s*"([\s\S]*?)"(?=\s*,\s*"actionUrl"\s*:)/g, (_, subtitle) => {
+      if (/"(?:song|subTitle1)"\s*:/.test(subtitle)) throw new Error("Provider artist page is malformed");
+      return "";
+    }));
+  }
+}
+
 async function getArtistWorks(artistItem, page, type) {
   if (type === "music") {
     try {
@@ -1759,20 +1771,10 @@ async function getArtistWorks(artistItem, page, type) {
             needSimple: '01',
             pageNumber: page
           },
-          transformResponse: [(data) => {
-            if (typeof data === 'string') {
-              try {
-                const fixedData = data.replace(/,\"subTitle1\":\s*\"[^}]*\}[^}]*\}\"/g, '');
-                return JSON.parse(fixedData);
-              } catch (e) {
-                console.error('[咪咕] JSON 解析失败:', e.message);
-                return { code: 'ERROR', data: {} };
-              }
-            }
-            return data;
-          }]
         }
       );
+
+      res.data = parseMiguArtistPage(res.data);
 
       if (res.data && res.data.code === '000000' && res.data.data?.contentItemList) {
         const itemsArray = res.data.data.contentItemList[0]?.itemList || [];
@@ -2715,7 +2717,7 @@ module.exports = {
   getHotSearch,
   platform: "咪咕音乐",
   author: "BakaMusic",
-  version: "1.3.7",
+  version: "1.3.8",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: "https://music.cwo.cc.cd/plugins/mg.js",
   cacheControl: "no-cache",

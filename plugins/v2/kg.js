@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.7",
+  version: "1.0.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2093,7 +2093,7 @@ function createOperations(sdk) {
         })
       ).data;
       if (!res || res.status !== 1 || !res.data) {
-        return null;
+        return kgFillArtistImage({ ...artistItem, id: String(artistItem.id) });
       }
       const d = res.data;
       const avatar = kgImage(d.imgurl, d.sizable_avatar, artistItem.avatar);
@@ -2109,7 +2109,7 @@ function createOperations(sdk) {
       });
     } catch (e) {
       sdk.log.error("[酷狗] 获取歌手详情失败:", e?.message || e);
-      return null;
+      return kgFillArtistImage({ ...artistItem, id: String(artistItem.id) });
     }
   }
 

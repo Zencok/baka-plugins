@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "bilibili.v1",
   id: "cc.baka.bilibili",
   name: "bilibili",
-  version: "1.0.3",
+  version: "1.0.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1413,6 +1413,18 @@ function createOperations(sdk) {
     return item;
   }
 
+  async function getArtistInfo(artistItem = {}) {
+    const id = String(artistItem.id || artistItem.mid || "");
+    if (!/^[1-9]\d*$/.test(id)) return artistItem;
+    const body = await rawApiGet("/x/web-interface/card", { mid: id });
+    const card = body?.data?.card;
+    if (body?.code !== 0 || !card) throw new Error("Provider artist details unavailable");
+    return { ...artistItem, id, name: decodeHtml(card.name || artistItem.name || ""),
+      avatar: normalizeImage(card.face) || artistItem.avatar || "",
+      description: card.sign || "", fans: card.fans,
+    };
+  }
+
   async function getArtistWorks(artistItem = {}, page = 1, type = "music") {
     const mid = String(artistItem.id || artistItem.mid || "");
     if (!mid || (type && type !== "music" && type !== "album")) return { isEnd: true, data: [] };
@@ -1974,6 +1986,7 @@ function createOperations(sdk) {
   return {
     search,
     entity: (entity) => {
+      if (entityKind(entity) === "artist") return getArtistInfo(entity);
       const input = String(entity.id || "");
       return !/^BV[a-zA-Z0-9]{10}$/.test(input) &&
         /\bBV[a-zA-Z0-9]{10}\b|(?:av|aid[=/])[0-9]+/i.test(input)
@@ -1983,7 +1996,7 @@ function createOperations(sdk) {
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
       if (snapshot) return snapshot.entity;
-      if (entityKind(entity) === "artist") return entity;
+      if (entityKind(entity) === "artist") return getArtistInfo(entity);
       const result = await (entityKind(entity) === "chart"
         ? getTopListDetail(entity, 1)
         : entityKind(entity) === "album"
