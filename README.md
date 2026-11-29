@@ -15,7 +15,7 @@
 | V1 | `plugins/*.js` | `/api/subscription.json` | `/plugins/qq.js` |
 | V2 | `plugins/v2/*.js` | `/api/v2/subscription`（也可用 `.json` 路由） | `/v2/plugins/qq`（也可用 `qq.js`） |
 
-V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.8**，酷我为 **1.1.2**，咪咕为 **1.0.7**，网易云为 **1.0.6**，QQ 为 **1.0.6**，Bilibili 为 **1.0.4**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
+V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.8**，酷我为 **1.1.2**，咪咕为 **1.0.7**，网易云为 **1.0.7**，QQ 为 **1.0.6**，Bilibili 为 **1.0.4**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
 
 公开酷狗 V1 1.3.9 / V2 1.0.6 修正评论网关路由，支持最热/最新排序与多条回复；已安装的酷狗插件需更新至对应版本。
 
@@ -49,7 +49,7 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 | 平台 | 保留的 V1 版本（各平台 V2 版本见上文） | 使用说明 |
 |---|---|---|
 | Apple Music | `0.1.1` | 通过 ikun 导入；支持搜索、专辑、歌手和歌词，播放需客户端支持，功能仍在验证中 |
-| 网易云音乐 | `1.2.1` | 需选择音源，支持歌单导入与个人推荐 |
+| 网易云音乐 | `1.2.2` | 需选择音源，支持歌单导入与个人推荐 |
 | QQ 音乐 | `1.3.6` | 需选择音源，支持个人推荐 |
 | 酷狗音乐 | `1.4.1` | 需选择音源，支持个人推荐 |
 | 酷我音乐 | `1.2.9` | 需选择音源，支持个人推荐 |
@@ -250,3 +250,5 @@ npm start
 酷我歌曲详情：V1 **1.2.8** / V2 **1.1.1** 全部采用 musicpay 精确歌曲 ID 查询，刷新缓存的详情与音质，不依赖 H5 详情或同名歌曲搜索。缺少详情或接口不可用时不伪造音质。歌词接口自身的独立回退保持不变。
 
 Artist navigation metadata: Kuwo V1 1.2.9 / V2 1.1.2 resolves original artistinfo images; Bilibili V1 2.1.4 / V2 1.0.4 resolves uploader card images; Kugou V1 1.4.1 / V2 1.0.8 retains signed image fallback after metadata failure. Migu V1 1.3.8 / V2 1.0.7 parses the original artist-song template response directly, including its malformed subtitle field, through native V2 HTTP.
+
+网易云歌手头像：V1 **1.2.2** / V2 **1.0.7** 对原始 CDN 使用 500×500 缩略图，搜索、歌曲歌手引用和歌手详情一致处理，减少超大原图的下载带宽与头像加载延迟。
