@@ -1494,12 +1494,15 @@ async function importMusicSheet(urlLike) {
       let data;
 
       if (useNewApi && userProvidedUrl) {
-        // 使用用户提供的完整 URL，只替换 pn 和 rn 参数
-        const url = new URL(userProvidedUrl.startsWith('http') ? userProvidedUrl : 'http://' + userProvidedUrl);
-        url.searchParams.set('pn', String(page - 1));
-        url.searchParams.set('rn', '80');
-
-        data = (await axios_1.default.get(url.toString())).data;
+        // Preserve the first account URL verbatim; only advance pn on later pages.
+        const setPage = (source, key, value) => {
+          const expression = new RegExp("([?&])" + key + "=[^&#]*");
+          return expression.test(source)
+            ? source.replace(expression, (_, separator) => separator + key + "=" + value)
+            : source.replace(/(#.*)?$/, (_, fragment) => (source.includes("?") ? "&" : "?") + key + "=" + value + (fragment || ""));
+        };
+        const requestUrl = page === 1 ? userProvidedUrl : setPage(userProvidedUrl, "pn", String(page - 1));
+        data = (await axios_1.default.get(requestUrl)).data;
       } else if (useNewApi) {
         // 回退：自己生成参数
         data = await getMusicSheetResponseByIdV2(id, page, 80);
@@ -1510,6 +1513,7 @@ async function importMusicSheet(urlLike) {
 
       // 新接口错误处理
       if (useNewApi && data.errcode !== 0) {
+        if (isNewApiUrl) throw new Error("[Kuwo] This account playlist link is unavailable; refresh its link in Kuwo and retry");
         console.log('[酷我] 新接口失败，回退到老接口');
         useNewApi = false;
         userProvidedUrl = null;
@@ -1523,6 +1527,9 @@ async function importMusicSheet(urlLike) {
 
       // 新接口从 data.info 中取数据
       const responseData = useNewApi ? data.info : data;
+      if (Array.isArray(responseData?.songlist) && !Array.isArray(responseData.musiclist || responseData.musicList)) {
+        throw new Error("[Kuwo] This is a radio collection; use a music playlist link instead");
+      }
       if (!responseData || !Array.isArray(responseData.musiclist || responseData.musicList)) {
         throw new Error('[酷我] 歌单分页数据异常');
       }
@@ -1531,8 +1538,14 @@ async function importMusicSheet(urlLike) {
       }
       const songs = responseData.musiclist || responseData.musicList;
       const total = Number(responseData.total);
-      totalPage = Number.isFinite(total) && total >= 0 ? Math.ceil(total / 80) : Infinity;
-      const signature = JSON.stringify(songs.map(song => song.id ?? song.musicrid));
+      const nativePages = Number(data.pagenum);
+      if (useNewApi && Number.isSafeInteger(nativePages) && nativePages >= 1) {
+        totalPage = nativePages;
+        if (data.pn != null && Number(data.pn) !== page - 1) throw new Error("[Kuwo] Playlist pagination changed; retry the import");
+      } else {
+        totalPage = Number.isFinite(total) && total >= 0 ? Math.ceil(total / 80) : Infinity;
+      }
+      const signature = JSON.stringify(songs.map(song => song.id ?? song.musicrid ?? song.MUSICRID));
       if (songs.length && pageSignatures.has(signature)) throw new Error('[酷我] 歌单分页重复');
       pageSignatures.add(signature);
       if (!songs.length && page <= totalPage && totalPage !== Infinity) throw new Error('[酷我] 歌单分页提前结束');
@@ -1545,7 +1558,7 @@ async function importMusicSheet(urlLike) {
 
           return withKuwoArtists(
             {
-              id: _.id,
+              id: String(_.id || _.musicrid || _.MUSICRID || "").replace(/^MUSIC_/, ""),
               artwork: _.albumpic
                 ? _.albumpic.replace('/120/', '/500/')
                 : artworkShort2Long(_.web_albumpic_short),
@@ -1567,6 +1580,7 @@ async function importMusicSheet(urlLike) {
     } catch (error) {
       // 新接口失败，回退到老接口
       if (useNewApi) {
+        if (isNewApiUrl) throw new Error(String(error?.message || "").startsWith("[Kuwo]") ? error.message : "[Kuwo] Account playlist import could not complete; refresh its link and retry");
         console.log('[酷我] 新接口异常，回退到老接口:', error.message);
         useNewApi = false;
         userProvidedUrl = null;
@@ -1588,6 +1602,9 @@ async function importMusicSheet(urlLike) {
     ++page;
   }
 
+  if (musicList.some(song => !/^\d+$/.test(song.id))) throw new Error("[Kuwo] Playlist contains an invalid track identity; retry the import");
+  const uniqueMusicList = [...new Map(musicList.map(song => [song.id, song])).values()];
+
   return {
     id: String(sheetInfo?.id || sheetInfo?.pid || id),
     title: he.decode(sheetInfo?.name || sheetInfo?.title || ""),
@@ -1596,7 +1613,7 @@ async function importMusicSheet(urlLike) {
     description: he.decode(sheetInfo?.info || sheetInfo?.intro || sheetInfo?.description || ""),
     worksNum: Number(sheetInfo?.total) || musicList.length,
     playCount: Number(sheetInfo?.playcnt || sheetInfo?.playCount) || 0,
-    musicList: await enrichKuwoMusicItems(musicList),
+    musicList: await enrichKuwoMusicItems(uniqueMusicList),
   };
 }
 
@@ -1999,7 +2016,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.2.6",
+  version: "1.2.7",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

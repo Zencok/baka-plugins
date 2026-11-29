@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1767,7 +1767,7 @@ function createOperations(sdk) {
     let isNewApiUrl = false;
 
     // 优先匹配完整的 pl3_getlist URL（包含所有认证参数）
-    if (!id && urlLike.includes("nplserver.kuwo.cn/pl.svc") && urlLike.includes("op=pl3_getlist")) {
+    if (!id && urlLike.includes('nplserver.kuwo.cn/pl.svc') && urlLike.includes('op=pl3_getlist')) {
       const match = urlLike.match(/[?&]pid=(\d+)/);
       if (match) {
         id = match[1];
@@ -1779,8 +1779,8 @@ function createOperations(sdk) {
     // 匹配老接口 URL 或其他 nplserver URL
     if (!id) {
       id =
-        (_a = urlLike.match(/nplserver\.kuwo\.cn\/pl\.svc\?.*[?&]pid=(\d+)/)) === null ||
-        _a === void 0
+        (_a = urlLike.match(/nplserver\.kuwo\.cn\/pl\.svc\?.*[?&]pid=(\d+)/)) ===
+          null || _a === void 0
           ? void 0
           : _a[1];
     }
@@ -1788,22 +1788,26 @@ function createOperations(sdk) {
     // 修正原有的正则（www/kuwo 改为 www\.kuwo）
     if (!id) {
       id =
-        (_b = urlLike.match(/https?:\/\/www\.kuwo\.cn\/playlist_detail\/(\d+)/)) === null ||
-        _b === void 0
+        (_b = urlLike.match(
+          /https?:\/\/www\.kuwo\.cn\/playlist_detail\/(\d+)/
+        )) === null || _b === void 0
           ? void 0
           : _b[1];
     }
 
     if (!id) {
       id =
-        (_c = urlLike.match(/https?:\/\/m\.kuwo\.cn\/h5app\/playlist\/(\d+)/)) === null ||
-        _c === void 0
+        (_c = urlLike.match(/https?:\/\/m\.kuwo\.cn\/h5app\/playlist\/(\d+)/)) ===
+          null || _c === void 0
           ? void 0
           : _c[1];
     }
 
     if (!id) {
-      id = (_d = urlLike.match(/^\s*(\d+)\s*$/)) === null || _d === void 0 ? void 0 : _d[1];
+      id =
+        (_d = urlLike.match(/^\s*(\d+)\s*$/)) === null || _d === void 0
+          ? void 0
+          : _d[1];
     }
 
     if (!id) {
@@ -1826,13 +1830,15 @@ function createOperations(sdk) {
         let data;
 
         if (useNewApi && userProvidedUrl) {
-          // 使用用户提供的完整 URL，只替换 pn 和 rn 参数
-          const url = replaceQuery(
-            userProvidedUrl.startsWith("http") ? userProvidedUrl : "http://" + userProvidedUrl,
-            { pn: page - 1, rn: 80 },
-          );
-
-          data = (await httpGet(url.toString())).data;
+          // Preserve the first account URL verbatim; only advance pn on later pages.
+          const setPage = (source, key, value) => {
+            const expression = new RegExp("([?&])" + key + "=[^&#]*");
+            return expression.test(source)
+              ? source.replace(expression, (_, separator) => separator + key + "=" + value)
+              : source.replace(/(#.*)?$/, (_, fragment) => (source.includes("?") ? "&" : "?") + key + "=" + value + (fragment || ""));
+          };
+          const requestUrl = page === 1 ? userProvidedUrl : setPage(userProvidedUrl, "pn", String(page - 1));
+          data = (await httpGet(requestUrl)).data;
         } else if (useNewApi) {
           // 回退：自己生成参数
           data = await getMusicSheetResponseByIdV2(id, page, 80);
@@ -1843,7 +1849,8 @@ function createOperations(sdk) {
 
         // 新接口错误处理
         if (useNewApi && data.errcode !== 0) {
-          sdk.log.debug("[酷我] 新接口失败，回退到老接口");
+          if (isNewApiUrl) throw new Error("[Kuwo] This account playlist link is unavailable; refresh its link in Kuwo and retry");
+          sdk.log.debug('[酷我] 新接口失败，回退到老接口');
           useNewApi = false;
           userProvidedUrl = null;
           page = 1;
@@ -1856,20 +1863,28 @@ function createOperations(sdk) {
 
         // 新接口从 data.info 中取数据
         const responseData = useNewApi ? data.info : data;
+        if (Array.isArray(responseData?.songlist) && !Array.isArray(responseData.musiclist || responseData.musicList)) {
+          throw new Error("[Kuwo] This is a radio collection; use a music playlist link instead");
+        }
         if (!responseData || !Array.isArray(responseData.musiclist || responseData.musicList)) {
-          throw new Error("[酷我] 歌单分页数据异常");
+          throw new Error('[酷我] 歌单分页数据异常');
         }
         if (!sheetInfo) {
           sheetInfo = responseData.playlistinfo || responseData.playlistInfo || responseData;
         }
         const songs = responseData.musiclist || responseData.musicList;
         const total = Number(responseData.total);
-        totalPage = Number.isFinite(total) && total >= 0 ? Math.ceil(total / 80) : Infinity;
-        const signature = JSON.stringify(songs.map((song) => song.id ?? song.musicrid));
-        if (songs.length && pageSignatures.has(signature)) throw new Error("[酷我] 歌单分页重复");
+        const nativePages = Number(data.pagenum);
+        if (useNewApi && Number.isSafeInteger(nativePages) && nativePages >= 1) {
+          totalPage = nativePages;
+          if (data.pn != null && Number(data.pn) !== page - 1) throw new Error("[Kuwo] Playlist pagination changed; retry the import");
+        } else {
+          totalPage = Number.isFinite(total) && total >= 0 ? Math.ceil(total / 80) : Infinity;
+        }
+        const signature = JSON.stringify(songs.map(song => song.id ?? song.musicrid ?? song.MUSICRID));
+        if (songs.length && pageSignatures.has(signature)) throw new Error('[酷我] 歌单分页重复');
         pageSignatures.add(signature);
-        if (!songs.length && page <= totalPage && totalPage !== Infinity)
-          throw new Error("[酷我] 歌单分页提前结束");
+        if (!songs.length && page <= totalPage && totalPage !== Infinity) throw new Error('[酷我] 歌单分页提前结束');
         if (totalPage === Infinity && songs.length < 80) totalPage = page;
 
         musicList = musicList.concat(
@@ -1879,9 +1894,9 @@ function createOperations(sdk) {
 
             return withKuwoArtists(
               {
-                id: _.id,
+                id: String(_.id || _.musicrid || _.MUSICRID || "").replace(/^MUSIC_/, ""),
                 artwork: _.albumpic
-                  ? _.albumpic.replace("/120/", "/500/")
+                  ? _.albumpic.replace('/120/', '/500/')
                   : artworkShort2Long(_.web_albumpic_short),
                 title: sdk.text.decodeHtml(_.name || _.FSONGNAME || ""),
                 album: sdk.text.decodeHtml(_.album || _.FALBUM || ""),
@@ -1894,14 +1909,15 @@ function createOperations(sdk) {
               _.artist || _.FARTIST,
               _.artistid,
               "",
-              _.allartistid || _.ALLARTISTID || _.aartistid,
+              _.allartistid || _.ALLARTISTID || _.aartistid
             );
-          }),
+          })
         );
       } catch (error) {
         // 新接口失败，回退到老接口
         if (useNewApi) {
-          sdk.log.debug("[酷我] 新接口异常，回退到老接口:", error.message);
+          if (isNewApiUrl) throw new Error(String(error?.message || "").startsWith("[Kuwo]") ? error.message : "[Kuwo] Account playlist import could not complete; refresh its link and retry");
+          sdk.log.debug('[酷我] 新接口异常，回退到老接口:', error.message);
           useNewApi = false;
           userProvidedUrl = null;
           page = 1;
@@ -1917,18 +1933,18 @@ function createOperations(sdk) {
       ++page;
     }
 
+    if (musicList.some(song => !/^\d+$/.test(song.id))) throw new Error("[Kuwo] Playlist contains an invalid track identity; retry the import");
+    const uniqueMusicList = [...new Map(musicList.map(song => [song.id, song])).values()];
+
     return {
       id: String(sheetInfo?.id || sheetInfo?.pid || id),
       title: sdk.text.decodeHtml(sheetInfo?.name || sheetInfo?.title || ""),
       artwork: sheetInfo?.pic || sheetInfo?.image || sheetInfo?.cover || sheetInfo?.pic300,
-      artist:
-        sheetInfo?.uname || sheetInfo?.username || sheetInfo?.userName || sheetInfo?.nickname || "",
-      description: sdk.text.decodeHtml(
-        sheetInfo?.info || sheetInfo?.intro || sheetInfo?.description || "",
-      ),
+      artist: sheetInfo?.uname || sheetInfo?.username || sheetInfo?.userName || sheetInfo?.nickname || "",
+      description: sdk.text.decodeHtml(sheetInfo?.info || sheetInfo?.intro || sheetInfo?.description || ""),
       worksNum: Number(sheetInfo?.total) || musicList.length,
       playCount: Number(sheetInfo?.playcnt || sheetInfo?.playCount) || 0,
-      musicList: await enrichKuwoMusicItems(musicList),
+      musicList: await enrichKuwoMusicItems(uniqueMusicList),
     };
   }
 

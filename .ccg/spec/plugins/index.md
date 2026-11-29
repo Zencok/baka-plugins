@@ -82,3 +82,10 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 - Source capability lists must follow Kunyin's enabled platform quality policy, not every key parsed from legacy song metadata. `PlaybackQualityOptions.kt` excludes `atmos_plus` outside WY; do not advertise it for ikun QQ/Kuwo. Keep generated V1/V2 declarations and the webpage table in sync.
 - Preserve the user's client-facing `atmos_plus` label `Atmos 2.0`, including WY after its wire conversion. A wire ID swap does not authorize changing display names.
 - Use replacement callbacks when injecting generated handlers: card strings containing JavaScript replacement tokens such as `$&` must survive exactly. URL-encode credential query parameters. Tests use fake cards and local HTTP capture; never commit captured cards or media URLs.
+
+## Authenticated Kuwo playlist imports
+
+- Public V1/V2 must preserve the supplied pl3_getlist query byte-for-byte on the first request; only advance pn for later native pages. Keep existing V2 HTTPS transport policy. Do not inject rn or reserialize account fields.
+- Use pl3 pagenum/pn for source traversal. The catalog total may include unavailable source slots; a fully returned source page set can have fewer distinct music IDs. Preserve worksNum while snapshot total describes the actual validated unique members. Never weaken native completeness checks or infer completeness from an early short page.
+- errcode0 with info=null does not prove an empty playlist. Account links must fail with a refresh action rather than silently switching to anonymous getlistinfo. Anonymous HTTP/HTTPS getlistinfo can expose different filtered totals.
+- RADIO songlist contains station IDs without track metadata. Do not reinterpret those as music IDs or hydrate them speculatively through music.pay. Request a music playlist link.

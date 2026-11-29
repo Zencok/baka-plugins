@@ -289,8 +289,8 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     const f = await mediaProvider(version, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture.m3u8',
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
-      ? { am: '0.1.1', wy: '1.2.1', qq: '1.3.6', kg: '1.4.0', kw: '1.2.6' }
-      : { am: '1.0.3', wy: '1.0.6', qq: '1.0.6', kg: '1.0.7', kw: '1.0.9' };
+      ? { am: '0.1.1', wy: '1.2.1', qq: '1.3.6', kg: '1.4.0', kw: '1.2.7' }
+      : { am: '1.0.3', wy: '1.0.6', qq: '1.0.6', kg: '1.0.7', kw: '1.1.0' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
