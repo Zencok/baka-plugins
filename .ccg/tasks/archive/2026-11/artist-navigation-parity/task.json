@@ -1,0 +1,11 @@
+{
+  "id": "artist-navigation-parity",
+  "title": "Repair public artist images and MG artist songs",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "currentPhase": "completed",
+  "nextAction": "Archived: pushed/deployed and native production distribution verified",
+  "createdAt": "2026-11-29T10:30:00Z",
+  "branch": "main"
+}
