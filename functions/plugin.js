@@ -116,34 +116,56 @@ function generateRequestHandler(sourceConfig, pluginName, apiUrl, effectiveKey, 
   code += `const API_KEY = ${JSON.stringify(effectiveKey)};\n`;
   code += `const UPDATE_URL = ${JSON.stringify(updateUrl)};\n`;
 
-  // Apple Music's provider adapter is injected just like URL resolution.
-  // Keep provider authentication and endpoint conventions out of the template.
-  if (pluginName === 'am.js' && apiType === 'ikun') {
-    code += `
+  if (apiType === 'ikun') {
+    // Kunyin keeps catalog/key requests on /music/*; only media uses body authst.
+    if (pluginName === 'am.js') code += `
 async function requestAppleMusicApi(path, body) {
   if (!API_KEY) throw new Error("Apple Music: missing source key");
   return (await (axios_1.default || axios_1).post(API_URL.replace(/\\/$/, "") + path, body, {
     headers: { "X-API-Key": API_KEY, "Content-Type": "application/json" }, timeout: 12000
   })).data;
 }
-async function requestMusicUrl(source, songId, quality) {
-  return requestAppleMusicApi("/music/url", { source, musicId: String(songId), quality });
+`;
+    code += `
+var _IKUN_PLATFORMS = { wy: "wyy", tx: "qq", qq: "qq", kg: "kugou", kw: "kuwo", am: "apple" };
+var _IKUN_QUALITIES = ${JSON.stringify(sourceConfig.plugins[pluginName])};
+function _ikunQuality(quality, platform) {
+  if (platform !== "wyy") return quality;
+  return quality === "atmos" ? "atmos_plus" : quality === "atmos_plus" ? "atmos" : quality;
+}
+async function requestMusicUrl(source, songId, quality, musicItem) {
+  if (typeof API_KEY !== "string" || !API_KEY.trim()) throw new Error("ikun: 请填写坤音卡密");
+  var platform = Object.prototype.hasOwnProperty.call(_IKUN_PLATFORMS, source) ? _IKUN_PLATFORMS[source] : "";
+  if (!platform) throw new Error("ikun: 不支持的平台");
+  if (!_IKUN_QUALITIES || !_IKUN_QUALITIES.includes(quality)) throw new Error("ikun: 不支持此音质");
+  if (source === "kg" && musicItem) songId = musicItem.hash || musicItem.id || songId;
+  if (songId === undefined || songId === null) throw new Error("ikun: 缺少歌曲 ID");
+  var musicId = String(songId).trim();
+  if (source === "kg") musicId = musicId.toLowerCase();
+  if (source === "kw") musicId = musicId.replace(/^MUSIC_/, "");
+  if (!musicId) throw new Error("ikun: 缺少歌曲 ID");
+  var body;
+  try {
+    // undefined Accept suppresses Axios defaults and is omitted by the V2 SDK.
+    body = (await (axios_1.default || axios_1).post(API_URL.replace(/\\/$/, "") + "/app/getUrl", {
+      platform: platform, musicId: musicId, quality: _ikunQuality(quality, platform), authst: API_KEY
+    }, { headers: { "Content-Type": "application/json", "User-Agent": "okhttp/5.5.1", "Accept-Encoding": "gzip", "Accept": undefined }, timeout: 10000 })).data;
+  } catch (_) {
+    throw new Error("ikun: 取流失败，请检查坤音卡密或稍后重试");
+  }
+  if (!body || Number(body.code) !== 200) throw new Error("ikun: 取流失败，请检查坤音卡密或稍后重试");
+  var url = typeof body.url === "string" ? body.url.trim() : "";
+  if (!/^https?:\\/\\/\\S+$/i.test(url)) throw new Error("ikun: 未返回有效播放链接");
+  var result = Object.assign({}, body, { code: 200, url: url, quality: body.quality ? _ikunQuality(body.quality, platform) : quality });
+  delete result.ekey;
+  var ekey = typeof body.ekey === "string" ? body.ekey.trim() : "";
+  if ((platform === "qq" || platform === "kuwo") && ekey && ekey !== "null") result.ekey = ekey;
+  return result;
 }`;
     return code;
   }
 
   switch (apiType) {
-    // ── ikun: POST ${url}/music/url, X-API-Key, {code:200} ──
-    case 'ikun':
-      code += `
-async function requestMusicUrl(source, songId, quality) {
-  return (await axios_1.default.post(\`\${API_URL}/music/url\`, { source, musicId: String(songId), quality }, {
-    headers: { "X-API-Key": API_KEY, "Content-Type": "application/json" },
-    timeout: 10000
-  })).data;
-}`;
-      break;
-
     case 'oi':
       code += `
 async function requestMusicUrl(source, songId, quality) {
@@ -486,20 +508,20 @@ exports.handler = async (event, context) => {
     const baseUrl = process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd';
     let updateUrl = `${baseUrl}/plugins/${pluginName}?source=${source}`;
     if (sourceConfig.requiresKey && effectiveKey) {
-      updateUrl += `&key=${effectiveKey}`;
+      updateUrl += `&key=${encodeURIComponent(effectiveKey)}`;
     }
 
     // ── 生成并注入请求处理器 ──
     let modifiedContent = pluginContent;
 
     const handlerCode = generateRequestHandler(sourceConfig, pluginName, apiUrl, effectiveKey, updateUrl);
-    modifiedContent = modifiedContent.replace('// {{REQUEST_HANDLER}}', handlerCode);
+    modifiedContent = modifiedContent.replace('// {{REQUEST_HANDLER}}', () => handlerCode);
 
     // ── 音质覆盖 (按音源配置) ──
     const qualities = getQualityOverride(source, pluginName);
     modifiedContent = replaceQualities(modifiedContent, qualities);
 
-    console.log(`Serving plugin: ${pluginName}, source: ${source}, apiType: ${sourceConfig.apiType || 'query'}, key: ${source === 'oi' ? '(user-provided)' : sourceConfig.requiresKey ? (effectiveKey ? effectiveKey.substring(0, 8) + '...' : '(none)') : '(builtin)'}, qualities: ${qualities ? JSON.stringify(qualities) : 'default'}`);
+    console.log(`Serving plugin: ${pluginName}, source: ${source}, apiType: ${sourceConfig.apiType || 'query'}, key: ${source === 'oi' || source === 'ikun' ? '(user-provided)' : sourceConfig.requiresKey ? (effectiveKey ? effectiveKey.substring(0, 8) + '...' : '(none)') : '(builtin)'}, qualities: ${qualities ? JSON.stringify(qualities) : 'default'}`);
 
     return {
       statusCode: 200,

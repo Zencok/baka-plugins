@@ -1,6 +1,6 @@
 # Apple Music 插件协议
 
-状态（2026-11-16）：通用插件和 ikun 分发适配已实现；测试为 mock HTTP 合约测试。
+状态（2026-11-29）：ikun 的 V1/V2 媒体取流统一使用坤音 `/app/getUrl` 协议；测试为 mock HTTP 合约测试。
 客户端已实现 `apple-hls` v1 原生 AAC/ALAC 流式播放及合成主机测试；真实 API、真实解密模板和设备播放仍待验证。
 
 ## 分发与职责
@@ -18,16 +18,20 @@
 | getAlbumInfo | POST /music/album | source=am, musicId, page, limit=100；读取全部分页，最多 50 页，超出明确失败 |
 | getArtistWorks | POST /music/artist | source=am, musicId, view=songs/albums, page, limit=20 |
 | getLyric | POST /music/lyric | source=am, musicId；返回 data 中的原始歌词文档 |
-| getMediaSource | POST /music/url | source=am, musicId, quality=320k/flac/hires |
+| getMediaSource（V1/V2） | POST /app/getUrl | platform=apple, musicId, quality=320k/flac/hires, authst=用户坤音卡密；无 `X-API-Key` |
 | getAppleMusicKey | POST /music/key 或返回的同源 /music/ 路径 | source=am, musicId, uri |
 
-鉴权为 X-API-Key，由分发注入。源码参考 kunyin 的 AmProvider、AppleTemplateLoader；
-kunyin 应用取流实际使用 `/app/getUrl` + `{platform:apple,authst}`。
-本仓库按现有分发协议使用 `/music/url` + X-API-Key，二者不能混为一套认证。
-AM 在 `/music/url` 的真实可用性仍需有效 Key 联调；失败时不自动切换 app 私有接口。
+V1/V2 媒体取流使用 `Content-Type: application/json`，JSON 请求体为
+`{platform:"apple",musicId,quality,authst}`；`authst` 为用户在订阅链接 `key` 参数中填写的坤音卡密，媒体请求不发送 `X-API-Key`。显式请求头为 `Content-Type: application/json`、`Accept-Encoding: gzip`、`User-Agent: okhttp/5.5.1`，与坤音一致；不发送 `Accept`、`Origin`、`Referer`，`Content-Length` 和 `Host` 由传输层生成。
+失败时明确报错，不回退到旧 `/music/url`。两个版本的非媒体目录、歌词和密钥模板 `/music/*` 请求继续由分发注入 `X-API-Key`。
+Apple Music 仅支持客户端 `320k`、`flac`、`hires`，不透传取流响应的 `ekey`；保留上游音质和有效期等播放元数据以及 `apple-hls` 原生描述。
 
-订阅地址：`/api/subscription.json?source=ikun&key=YOUR_KEY.json`。
-独立插件：`/plugins/am.js?source=ikun&key=YOUR_KEY`。
+同一 ikun 适配的其他平台映射为 wy→wyy、tx/qq→qq、kg→kugou、kw→kuwo。仅网易云（wy→wyy）的客户端 `atmos` 请求上游 `atmos_plus`，
+客户端 `atmos_plus` 请求上游 `atmos`，响应反向转换为客户端词汇；QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传非空 `ekey`。
+
+V1 订阅地址：`/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json`。
+V1 独立插件：`/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`。
+V2 使用 `/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD` 和 `/v2/plugins/am?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数仍为 `key`。
 其他音源的订阅和插件下载均不开放 AM，直到存在对应适配。
 不要提交真实 Key 或含真实 Key 的插件产物；订阅下载链接本身包含凭据，应按私有配置处理。
 
@@ -88,7 +92,6 @@ ttml、chroma、chase；不在 JS 中把双声部、背景声或逐字时间降�
 `node --test tests/am.test.cjs` 验证分发隔离、分页、时长、音质、TTML 原文、
 播放描述、公开分片、同源模板回调、空 Key 和错误脱敏。
 仓库回归使用 `npm test`。测试不访问真实音源，不能当作真实接口或播放证据。
-本次结果：142 项，109 通过、33 跳过、0 失败；其中 AM 合约 9 项通过。
-`node --check plugins/am.js` 和 `git diff --check` 通过。
-安全扫描 am.js 无发现；分发文件的既有 MD5 协议和日志提示不在本次新增行内。
+`node --test tests/ikun-source.test.cjs` 覆盖 V1/V2 五平台取流请求、音质转换、`ekey` 边界及原生播放描述。
+语法与差异检查使用 `node --check plugins/am.js` 和 `git diff --check`。
 客户端设计见 BakaMusicFlutter 的 `docs/APPLE_MUSIC_INTEGRATION.md`。

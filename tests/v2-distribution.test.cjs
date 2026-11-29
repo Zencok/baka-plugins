@@ -54,10 +54,11 @@ function fixture(config, platform, responses, key = 'test-key') {
 }
 const audio = Buffer.from('ID3audio').toString('hex');
 test('ikun and query source adapters use direct SDK calls and encode identifiers', async () => {
-  const f = fixture(SOURCE_CONFIG.ikun, 'qq', [{ code: 200, url: 'https://audio.test/qq' }]);
+  const f = fixture(plugin.selectedSource({ source: 'ikun', key: 'test-key' }).config, 'qq', [{ code: 200, url: 'https://audio.test/qq' }]);
   assert.equal((await f.requestMusicUrl({ songmid: 'abc' }, 'flac', f.sdk)).url, 'https://audio.test/qq');
-  assert.deepEqual(JSON.parse(f.calls[0].body), { source: 'tx', musicId: 'abc', quality: 'flac' });
-  assert.equal(f.calls[0].headers['X-API-Key'], 'test-key');
+  assert.equal(f.calls[0].url, 'https://c.wwwweb.top/app/getUrl');
+  assert.deepEqual(JSON.parse(f.calls[0].body), { platform: 'qq', musicId: 'abc', quality: 'flac', authst: 'test-key' });
+  assert.equal(f.calls[0].headers['X-API-Key'], undefined);
   const q = fixture(SOURCE_CONFIG.linglan, 'wy', [{ code: 200, url: 'https://audio.test/wy' }]);
   await q.requestMusicUrl({ id: 'a&b/?' }, 'flac', q.sdk);
   assert.equal(new URL(q.calls[0].url).searchParams.get('songId'), 'a&b/?');
@@ -70,9 +71,9 @@ test('lxmusic applies configured source mapping and auth header', async () => {
   assert.equal(f.calls[0].headers['X-Token'], 'test-key');
 });
 test('Apple source adapter retains public authentication and endpoint envelope', async () => {
-  const f = fixture(SOURCE_CONFIG.ikun, 'am', [{ code: 200, data: { items: [] } }]);
-  assert.equal((await f.api('/catalog/search', { q: 'test' }, f.sdk)).code, 200);
-  assert.equal(f.calls[0].url, SOURCE_CONFIG.ikun.url + '/catalog/search');
+  const f = fixture(plugin.selectedSource({ source: 'ikun', key: 'test-key' }).config, 'am', [{ code: 200, data: { items: [] } }]);
+  assert.equal((await f.api('/music/search', { source: 'am', keyword: 'test' }, f.sdk)).code, 200);
+  assert.equal(f.calls[0].url, SOURCE_CONFIG.ikun.url + '/music/search');
   assert.equal(f.calls[0].headers['X-API-Key'], 'test-key');
 });
 test('OI packet preserves SHA256 core, XOR framing and MD5 trailer using SDK primitives', async () => {
@@ -159,8 +160,9 @@ test('distribution serves suffixless and js routes with manifest-derived subscri
 
 
 test('every configured V2 source emits loadable SDK-only providers and correct quality overrides', async () => {
-  for (const [source, config] of Object.entries(SOURCE_CONFIG)) {
+  for (const source of Object.keys(SOURCE_CONFIG)) {
     const key = source === 'oi' ? '0123456789abcdef0123456789abcdef' : 'sample&key.json';
+    const { config } = plugin.selectedSource({ source, key });
     const sub = await subscription.handler({ httpMethod: 'GET', queryStringParameters: { source, key } });
     assert.equal(sub.statusCode, 200, source + ': ' + sub.body);
     for (const entry of JSON.parse(sub.body).plugins) {
@@ -171,7 +173,7 @@ test('every configured V2 source emits loadable SDK-only providers and correct q
       vm.runInNewContext(served.body, scope, { timeout: 1000 });
       const manifest = scope.module.exports.manifest;
       assert.equal(manifest.sourceId, platform + '.v1');
-      assert.equal(manifest.version, platform === 'kg' ? '1.0.6' : platform === 'kw' ? '1.0.7' : platform === 'mg' ? '1.0.6' : platform === 'wy' ? '1.0.5' : platform === 'am' ? '1.0.1' : platform === 'qq' ? '1.0.4' : '1.0.3');
+      assert.equal(manifest.version, platform === 'kg' ? '1.0.7' : platform === 'kw' ? '1.0.8' : platform === 'mg' ? '1.0.6' : platform === 'wy' ? '1.0.6' : platform === 'am' ? '1.0.2' : platform === 'qq' ? '1.0.5' : '1.0.3');
       if (config.plugins[platform + '.js']) assert.deepEqual(Array.from(manifest.supportedQualities), config.plugins[platform + '.js']);
       assert.doesNotMatch(served.body, /axios(?:_1)?\s*[.(]|crypto-js|require\(/);
     }

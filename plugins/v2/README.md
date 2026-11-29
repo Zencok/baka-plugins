@@ -4,8 +4,9 @@ These seven templates are adapted from this repository's public V1 providers at
 `20bfcc9`. LyraMesh's internal QQ playlist, Kugou and other upstream APIs are a
 separate implementation and must not be copied into this family.
 
-Packages initially started at `1.0.0`; Kuwo is now `1.0.3`, Apple Music is `1.0.1`
-and the other five providers are `1.0.2`. This revision restores public-baseline dispatch, chart
+Packages initially started at `1.0.0`; current releases are Kuwo `1.0.8`,
+Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.5`, Apple Music `1.0.2`,
+Migu `1.0.6` and Bilibili `1.0.3`. This family preserves public-baseline dispatch, chart
 groups, import selection and media quality policy; Kuwo also retains its earlier
 search, album and artist catalog HTTPS fixes. Stable package IDs are:
 `cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`,
@@ -43,6 +44,35 @@ Set `BAKA_PRETTIER_MODULE` to the installed Prettier module when regenerating:
 BAKA_V2_DRAFT_DIR=/tmp/baka-v2-drafts node plugins/v2/build.cjs
 node --test tests/v2-providers.test.cjs tests/v2-distribution.test.cjs
 ```
+
+## Ikun / Kunyin media contract
+
+Keep `source=ikun` in subscription and plugin URLs. The `key` query parameter
+contains the user's Kunyin card; media resolution sends it as `authst` in
+`POST https://c.wwwweb.top/app/getUrl` with `Content-Type: application/json`
+and body `{platform,musicId,quality,authst}`. Media requests do not send
+`X-API-Key`. Explicit media headers match Kunyin: `Content-Type: application/json`,
+`Accept-Encoding: gzip` and `User-Agent: okhttp/5.5.1`. Do not send `Accept`,
+`Origin` or `Referer`; the transport generates `Content-Length` and `Host`.
+Platform IDs map `wy -> wyy`, `tx/qq -> qq`, `kg -> kugou`,
+`kw -> kuwo` and `am -> apple`. This contract applies to V1 and V2.
+
+Client quality lists are explicit and exclude `flac24bit`:
+
+| Providers | Client qualities |
+| --- | --- |
+| NetEase, QQ, Kuwo | `128k`, `320k`, `flac`, `hires`, `atmos`, `atmos_plus`, `master` |
+| Kugou | `128k`, `320k`, `flac`, `hires`, `master` |
+| Apple Music | `320k`, `flac`, `hires` |
+
+Only ikun NetEase (`wy` -> `wyy`) swaps these tiers: client `atmos` maps to upstream
+`atmos_plus`; client `atmos_plus` maps to upstream `atmos`. Convert NetEase response
+quality identifiers back to client vocabulary. All other platforms, including
+QQ and Kuwo, pass quality identifiers through unchanged.
+Preserve nonempty `ekey` only for QQ and Kuwo; ignore it for NetEase, Kugou and
+Apple Music. Apple catalog, lyrics and key-template `/music/*` requests retain
+their existing `X-API-Key` authorization; media retains the native `apple-hls`
+descriptor. Other sources and free-plugin URL rules are unchanged.
 
 ## Paging and imports
 

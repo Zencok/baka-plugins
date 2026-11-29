@@ -15,7 +15,7 @@
  *                 数组 = 覆盖插件的 supportedQualities
  *
  * apiType 说明:
- *   ikun       - POST ${url}/music/url  body: {source, musicId, quality}  header: X-API-Key
+ *   ikun       - POST ${url}/app/getUrl body: {platform, musicId, quality, authst}
  *   query      - GET  ${url}/url?source=&songId=&quality=                 header: X-API-Key
  *   oi         - GET  ${url}?Oimc=                                     用户 Key 作为 OIMC 签名盐
  *   lxmusic    - GET  ${url}/url/${source}/${songId}/${quality}           header: authHeader (或无)
@@ -61,14 +61,13 @@ const SOURCE_CONFIG = {
     url: 'https://c.wwwweb.top',
     requiresKey: true,
     apiType: 'ikun',
-    // 平台顺序 wy→qq→kg→kw；null = 使用插件默认 supportedQualities
+    // 使用本项目音质名；仅网易云的 atmos / atmos_plus 与坤音音质名互换。
     plugins: {
       'am.js':  ['320k', 'flac', 'hires'],
-      'wy.js':  null,
-      'qq.js':  ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'master'],
-      'kg.js':  null,
-      // ikun 酷我额外开放环绕/母带（插件默认仅到 flac）
-      'kw.js':  ['128k', '320k', 'flac', 'atmos', 'atmos_plus', 'master'],
+      'wy.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+      'qq.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
+      'kg.js':  ['128k', '320k', 'flac', 'hires', 'master'],
+      'kw.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
     }
   },
   'oi': {

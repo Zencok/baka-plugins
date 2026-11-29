@@ -151,7 +151,7 @@ exports.handler = async (event, context) => {
         url += `?source=${source}`;
         // 仅 requiresKey 的音源才附加用户 key
         if (sourceConfig.requiresKey && key) {
-          url += `&key=${key}`;
+          url += `&key=${encodeURIComponent(key)}`;
         }
       }
 
@@ -168,7 +168,7 @@ exports.handler = async (event, context) => {
       ua: getClientUA(event.headers)
     };
 
-    console.log(`Subscription: source=${source}, plugins=${pluginsList.length}, key=${source === 'oi' ? '(user-provided)' : key ? key.substring(0, 8) + '...' : sourceConfig.requiresKey ? '(none)' : '(builtin)'}, ip=${clientInfo.ip}`);
+    console.log(`Subscription: source=${source}, plugins=${pluginsList.length}, key=${source === 'oi' || source === 'ikun' ? '(user-provided)' : key ? key.substring(0, 8) + '...' : sourceConfig.requiresKey ? '(none)' : '(builtin)'}, ip=${clientInfo.ip}`);
 
     return {
       statusCode: 200,

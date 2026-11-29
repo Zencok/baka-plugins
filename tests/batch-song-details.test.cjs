@@ -32,7 +32,7 @@ test('KW optional detail failure preserves imported items and never searches by 
 function wyFixture(handler) {
  const calls=[];
  const axios=async options=>{const body=JSON.parse(options.data);calls.push(body);return handler(body)};
- const context=load('wy.js','function extractWyQualityInfo','/** Attach full quality',{
+ const context=load('wy.js','function getWySkyQuality','/** Attach full quality',{
  axios_1:{default:axios},qs:{stringify:x=>x},eapiEncrypt:(path,body)=>JSON.stringify(body),sizeFormate:x=>String(x),
  });return {context,calls};
 }
@@ -41,7 +41,7 @@ test('WY batches advanced tiers even when ordinary file sizes are already presen
  const ids=Array.from({length:205},(_,i)=>String(i+1));
  const result=await context.getBatchMusicQualityInfo([...ids,'1'],[{id:'1',h:{size:320}}]);
  assert.deepEqual(calls.map(x=>Object.keys(x).length),[50,50,50,50,5]);
- assert.ok(result['1']['320k']);assert.ok(result['1'].master);assert.ok(result['1'].atmos);assert.ok(result['1'].dolby);
+ assert.ok(result['1']['320k']);assert.ok(result['1'].master);assert.ok(result['1'].atmos_plus);assert.ok(!result['1'].atmos);assert.ok(result['1'].dolby);
  assert.equal(result['205'].master.size,'205');
 });
 test('WY retries failed batches without an unbounded single-song request fallback',async()=>{

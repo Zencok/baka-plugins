@@ -15,7 +15,7 @@
 | V1 | `plugins/*.js` | `/api/subscription.json` | `/plugins/qq.js` |
 | V2 | `plugins/v2/*.js` | `/api/v2/subscription`（也可用 `.json` 路由） | `/v2/plugins/qq`（也可用 `qq.js`） |
 
-V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.6**，酷我为 **1.0.7**，咪咕为 **1.0.6**，网易云为 **1.0.5**，QQ 为 **1.0.4**，Bilibili 为 **1.0.3**，Apple Music 为 **1.0.1**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
+V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.7**，酷我为 **1.0.8**，咪咕为 **1.0.6**，网易云为 **1.0.6**，QQ 为 **1.0.5**，Bilibili 为 **1.0.3**，Apple Music 为 **1.0.2**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
 
 公开酷狗 V1 1.3.9 / V2 1.0.6 修正评论网关路由，支持最热/最新排序与多条回复；已安装的酷狗插件需更新至对应版本。
 
@@ -48,11 +48,11 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 
 | 平台 | 保留的 V1 版本（各平台 V2 版本见上文） | 使用说明 |
 |---|---|---|
-| Apple Music | `0.1.0` | 通过 ikun 导入；支持搜索、专辑、歌手和歌词，播放需客户端支持，功能仍在验证中 |
-| 网易云音乐 | `1.2.0` | 需选择音源，支持歌单导入与个人推荐 |
-| QQ 音乐 | `1.3.4` | 需选择音源，支持个人推荐 |
-| 酷狗音乐 | `1.3.9` | 需选择音源，支持个人推荐 |
-| 酷我音乐 | `1.2.4` | 需选择音源，支持个人推荐 |
+| Apple Music | `0.1.1` | 通过 ikun 导入；支持搜索、专辑、歌手和歌词，播放需客户端支持，功能仍在验证中 |
+| 网易云音乐 | `1.2.1` | 需选择音源，支持歌单导入与个人推荐 |
+| QQ 音乐 | `1.3.5` | 需选择音源，支持个人推荐 |
+| 酷狗音乐 | `1.4.0` | 需选择音源，支持个人推荐 |
+| 酷我音乐 | `1.2.5` | 需选择音源，支持个人推荐 |
 | 咪咕音乐 | `1.3.7` | 免密，内置官方线路 |
 | Bilibili | `2.1.3` | 免密，支持视频与收藏夹，部分内容需登录 |
 
@@ -65,7 +65,7 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 | 全豆要 | 无需填写 | 网易云 / QQ / 酷狗 / 酷我 |
 | 次合代 | 无需填写 | 网易云 / QQ / 酷狗 / 酷我 |
 | 星海 | 无需填写 | 网易云 / QQ / 酷狗 / 酷我 |
-| ikun | 需要对应音源的 Key | 网易云 / QQ / 酷狗 / 酷我 / Apple Music |
+| ikun | 需要坤音卡密（URL 参数仍为 `key`） | 网易云 / QQ / 酷狗 / 酷我 / Apple Music |
 | 聆澜 | 需要对应音源的 Key | 网易云 / QQ / 酷狗 / 酷我 |
 | OI | 需要当前会话的签名盐 | 网易云 / QQ / 酷狗 / 酷我 |
 | 万象 | 需要万象卡密 | 由万象提供的独立聚合订阅 |
@@ -80,6 +80,22 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 - 星海的酷我仅提供 `flac`，QQ 暂不开放 Hi-Res 和 `atmos_plus`。
 - 聆澜的 QQ 支持 `master`。
 - OI 的酷狗支持 `master`，不提供 `atmos_plus`；OI 各平台不提供 `flac24bit` 档位。
+
+### ikun 的坤音卡密与取流协议
+
+V1/V2 均保留 `source=ikun`，订阅和单插件链接的 `key` 填写用户的坤音卡密。媒体取流统一请求 `POST https://c.wwwweb.top/app/getUrl`，使用 `Content-Type: application/json` 和 JSON 请求体 `{platform,musicId,quality,authst}`；卡密通过 `authst` 传递，媒体请求不发送 `X-API-Key`。显式请求头与坤音一致：`Content-Type: application/json`、`Accept-Encoding: gzip`、`User-Agent: okhttp/5.5.1`；不发送 `Accept`、`Origin`、`Referer`，`Content-Length` 和 `Host` 由传输层生成。
+
+V2 示例：`/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD`、`/v2/plugins/wy?source=ikun&key=YOUR_KUNYIN_CARD`。
+
+平台映射为 `wy → wyy`、`tx/qq → qq`、`kg → kugou`、`kw → kuwo`、`am → apple`。客户端音质列表如下，均不提供 `flac24bit`：
+
+| 平台 | 客户端音质 |
+|---|---|
+| 网易云 / QQ / 酷我 | `128k`、`320k`、`flac`、`hires`、`atmos`、`atmos_plus`、`master` |
+| 酷狗 | `128k`、`320k`、`flac`、`hires`、`master` |
+| Apple Music | `320k`、`flac`、`hires` |
+
+仅 ikun 的网易云（wy→wyy）环绕档位在请求与响应之间双向转换：客户端 `atmos` 对应上游 `atmos_plus`，客户端 `atmos_plus` 对应上游 `atmos`；返回的 `quality` 转回客户端词汇。QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传上游返回的非空 `ekey`，网易云 / 酷狗 / Apple Music 忽略该字段。Apple Music 的目录、歌词和密钥模板仍使用原有 `/music/*` 接口及 `X-API-Key` 鉴权，媒体取流保持 `apple-hls` 原生播放描述。
 
 ### OI 的 Key
 
@@ -102,12 +118,12 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 ### 需要 Key 的订阅
 
 ```text
-https://music.cwo.cc.cd/api/subscription.json?source=ikun&key=YOUR_KEY.json
+https://music.cwo.cc.cd/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json
 https://music.cwo.cc.cd/api/subscription.json?source=linglan&key=YOUR_KEY.json
 https://music.cwo.cc.cd/api/subscription.json?source=oi&key=YOUR_OI_SALT.json
 ```
 
-将 `YOUR_KEY` 替换为对应音源的 Key，`YOUR_OI_SALT` 替换为 OI 签名盐。订阅链接需保留 `.json` 后缀；Key 包含特殊字符时，请使用订阅页面生成链接。
+将 `YOUR_KUNYIN_CARD` 替换为坤音卡密，`YOUR_KEY` 替换为对应音源的 Key，`YOUR_OI_SALT` 替换为 OI 签名盐。订阅链接需保留 `.json` 后缀；Key 包含特殊字符时，请使用订阅页面生成链接。
 
 ### 单插件导入
 
@@ -120,7 +136,7 @@ https://music.cwo.cc.cd/api/subscription.json?source=oi&key=YOUR_OI_SALT.json
 
 ```text
 https://music.cwo.cc.cd/plugins/wy.js?source=cihedai
-https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KEY
+https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 ```
 
 将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`，目前仅支持 ikun。单插件链接无需追加 `.json`。

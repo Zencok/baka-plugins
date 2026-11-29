@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -446,6 +446,7 @@ function createOperations(sdk) {
     flac24bit: "flac24bit",
     hires: "hires",
     atmos: "atmos",
+    atmos_plus: "atmos_plus",
     master: "master",
   };
 
@@ -454,6 +455,12 @@ function createOperations(sdk) {
     if (size < 1024 * 1024) return (size / 1024).toFixed(2) + "KB";
     if (size < 1024 * 1024 * 1024) return (size / (1024 * 1024)).toFixed(2) + "MB";
     return (size / (1024 * 1024 * 1024)).toFixed(2) + "GB";
+  }
+
+  function getWySkyQuality(song) {
+    const candidates = Array.isArray(song.sks) ? song.sks : [];
+    return candidates.find((candidate) => candidate?.it === "c51" && Number(candidate.size) > 0)
+      || (Number(song.sk?.size) > 0 ? song.sk : undefined);
   }
 
   function applyPrivilegeQualities(qualities, privilege) {
@@ -485,9 +492,12 @@ function createOperations(sdk) {
     if (/(hires|hr|hres)/.test(level)) {
       qualities["hires"] = qualities["hires"] || { bitrate: 2304000 };
     }
-    // 沉浸环绕 / 高清臻音 等
-    if (/(jyeffect|sky|effect|immers)/.test(level)) {
+    // Keep client tiers distinct: jyeffect is atmos; sky is atmos_plus.
+    if (/(jyeffect|effect|immers)/.test(level)) {
       qualities["atmos"] = qualities["atmos"] || { bitrate: 1411000 };
+    }
+    if (/sky/.test(level)) {
+      qualities["atmos_plus"] = qualities["atmos_plus"] || { bitrate: 1411000 };
     }
     // 超清母带
     if (/(jymaster|master)/.test(level)) {
@@ -523,6 +533,10 @@ function createOperations(sdk) {
     }
     if (_.je && _.je.size) {
       qualities["atmos"] = { size: _.je.size, bitrate: _.je.br || 1411000 };
+    }
+    const sky = getWySkyQuality(_);
+    if (sky) {
+      qualities["atmos_plus"] = { size: sky.size, bitrate: sky.br || 1411000 };
     }
 
     if (Object.keys(qualities).length === 0) {
@@ -644,9 +658,9 @@ function createOperations(sdk) {
       if (data.je && data.je.size) {
         qualities["atmos"] = { size: sizeFormate(data.je.size), bitrate: data.je.br || 1411000 };
       }
-      // 部分接口用 sk(sky) 表示沉浸环绕
-      if (data.sk && data.sk.size && !qualities["atmos"]) {
-        qualities["atmos"] = { size: sizeFormate(data.sk.size), bitrate: data.sk.br || 1411000 };
+      const sky = getWySkyQuality(data);
+      if (sky) {
+        qualities["atmos_plus"] = { size: sizeFormate(sky.size), bitrate: sky.br || 1411000 };
       }
       // 杜比全景声
       if (data.db && data.db.size) {
@@ -668,7 +682,7 @@ function createOperations(sdk) {
       ["flac", "sq", 1411000],
       ["hires", "hr", 2304000],
       ["master", "jm", 4608000],
-      ["atmos", song.je?.size ? "je" : "sk", 1411000],
+      ["atmos", "je", 1411000],
       ["dolby", "db", 1411000],
     ]) {
       if (Number(song[field]?.size) > 0)
@@ -676,6 +690,10 @@ function createOperations(sdk) {
           size: sizeFormate(song[field].size),
           bitrate: song[field].br || bitrate,
         };
+    }
+    const sky = getWySkyQuality(song);
+    if (sky) {
+      qualities["atmos_plus"] = { size: sizeFormate(sky.size), bitrate: sky.br || 1411000 };
     }
     return qualities;
   }

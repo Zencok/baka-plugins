@@ -41,7 +41,7 @@ test('am is available only in ikun subscriptions and generates valid code', asyn
             assert.equal(url.pathname, '/plugins/am.js');
             assert.equal(url.searchParams.get('source'), 'ikun');
             assert.equal(url.searchParams.get('key'), 'fixture-key');
-            assert.equal(plugin.version, '0.1.0');
+            assert.equal(plugin.version, '0.1.1');
         }
     }
     const response = await handler({ httpMethod: 'GET', path: '/plugins/am.js',
@@ -115,7 +115,7 @@ test('media returns a versioned encrypted descriptor with no plaintext URL or cr
             keyEndpoint: 'https://c.wwwweb.top/music/key', codec: 'alac', _cacheTTL: 60 } };
     });
     const source = plain(await plugin.getMediaSource({ id: '42' }, 'hires'));
-    assert.deepEqual(calls[0], { url: 'https://c.wwwweb.top/music/url', body: { source: 'am', musicId: '42', quality: 'hires' } });
+    assert.deepEqual(calls[0], { url: 'https://c.wwwweb.top/app/getUrl', body: { platform: 'apple', musicId: '42', quality: 'hires', authst: 'fixture-key' } });
     assert.equal(source.type, 'apple-hls');
     assert.equal(source.appleMusic.version, 1);
     assert.equal(source.appleMusic.keyEndpoint, '/music/key');
