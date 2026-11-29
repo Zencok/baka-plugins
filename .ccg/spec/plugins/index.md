@@ -11,6 +11,48 @@
 
 Evidence: archived November2026 public KG comment task; private upstream bodies are excluded from Git.
 
+## Source-specific V2 Apple integration
+
+- Shared source `plugins` mappings also drive V1. Add V2-only platforms through a
+  `v2Plugins` overlay merged into a cloned config in the V2 selector; never mutate
+  the shared base mapping or advertise an unimplemented V1 provider.
+- Keep source business handlers in a scoped generator and apply the Apple hook
+  before cursor binding. Preserve the package ID, sourceId and unrelated source behavior.
+- Linglan's base URL already contains `/api/music`. Use the pure approved HTTPS
+  origin plus validated `/api/music/` paths for key/lyric/media requests, disable
+  API redirects and keep its card out of public Apple catalog and CDN requests.
+- Keep official Apple catalog/token/search/playlists/charts/member/TTML and CDN
+  handling directly in the AM plugin template. Inject only source-specific
+  configuration and non-official media, license and lyric-fallback callbacks.
+  Enable official capabilities for every injected AM source; source selection
+  must not gate public playlists/charts/suggestions. Preserve source-owned media
+  protocols and existing search/member kinds when adding common official routes.
+- A source's implemented search/lyrics/catalog handlers take precedence over
+  official defaults. Ikun keeps its private search, rich lyrics and album/artist
+  collection handlers without official preflight; use official routes for its
+  previously missing playlist/chart discovery and sheet/chart collections.
+- Capture original source handler functions before decorating them and initialize
+  the common official factory exactly once before cursor binding. Keeping a
+  reference to a later-mutated handler group can cause recursive delegation.
+- Apple term suggestions request at most ten upstream rows. Slice them locally
+  for smaller V2 limits and fingerprint the ordered list in continuation cursors
+  so a changed response cannot silently duplicate or skip terms. Advertising the
+  provider capability does not imply the current client has a suggestions UI.
+- Native Apple accepts final byte-range VOD SAMPLE-AES media playlists, not
+  master HLS. Resolve the reference's codec-based variant in the plugin; native
+  owns ranges, MP4, Temari and audio decoding. MAP is optional when native can
+  infer a compatible init prefix from the first media range.
+- Public catalog resources require Apple `attributes`/`relationships` mapping;
+  preserve `pl.*` playlist IDs, never fabricate artist or album IDs from names,
+  and keep missing expected response structures distinct from genuine empty lists.
+- Apple public `/cn/browse` can redirect to `/cn/new`; allow only bounded same-origin
+  HTTPS redirects in the unauthenticated webpage/bootstrap path. Asset names can
+  contain `~`. Keep card and catalog Bearer requests at zero automatic redirects.
+- Real QuickJS fixture execution and generated-artifact loading prove runtime
+  transport compatibility, not remote account authorization, real Temari decryption
+  or device playback. Current playback/download license calls wrap data as `{payload}`;
+  prefer client source over stale developer source-map warnings.
+
 ## Static source-parity checks
 
 Normalize CRLF to LF before comparing generated helper bodies with checked-out templates. Git autocrlf can produce different working-tree line endings for otherwise identical tracked content. Keep actual helper content/behavior assertions intact; do not rewrite runtime providers merely to satisfy checkout-specific bytes.

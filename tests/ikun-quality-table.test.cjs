@@ -31,7 +31,7 @@ function element(tagName = 'div') {
   };
 }
 
-function qualityPage() {
+function qualityPage(version = 2) {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).find(code => code.includes('function renderQualityGrid('));
@@ -39,13 +39,14 @@ function qualityPage() {
   const end = script.indexOf('const THEME_USER_KEY');
   assert.ok(end > script.indexOf('function renderQualityGrid('));
   const nodes = Object.fromEntries(['qualitySection', 'qualityGrid', 'qualityDesc'].map(id => [id, element()]));
+  nodes.pluginApiVersion = { value: String(version) };
   const scope = { document: { createElement: element, getElementById: id => {
     assert.ok(nodes[id], 'Unexpected DOM target: ' + id);
     return nodes[id];
   } } };
   // Execute the real constants and renderer against a minimal DOM that records
   // created elements, text labels, appended rows, and innerHTML resets.
-  vm.runInNewContext(script.slice(0, end) + '\nglobalThis.page = { renderQualityGrid, SOURCE_QUALITIES, SOURCE_PLUGINS };', scope);
+  vm.runInNewContext(script.slice(0, end) + '\nglobalThis.page = { renderQualityGrid, SOURCE_QUALITIES, SOURCE_PLUGINS, sourceQualities, sourcePlugins };', scope);
   return { ...scope.page, nodes, render(source) {
     scope.page.renderQualityGrid(source);
     return nodes.qualityGrid.children;
@@ -64,9 +65,9 @@ function renderedLabels(row) {
   });
 }
 
-async function generatedQualities(version, platform) {
+async function generatedQualities(version, platform, source = 'ikun') {
   const event = { httpMethod: 'GET', path: '/plugins/' + platform + '.js',
-    queryStringParameters: { plugin: version === 1 ? platform + '.js' : platform, source: 'ikun', key: 'fixture-quality-table-only' } };
+    queryStringParameters: { plugin: version === 1 ? platform + '.js' : platform, source, key: 'fixture-quality-table-only' } };
   const response = await (version === 1 ? v1 : v2).handler(event, {});
   assert.equal(response.statusCode, 200, response.body);
   const module = { exports: {} };
@@ -134,12 +135,31 @@ const otherSourceLabels = {
   quandouyao: [['128K', '320K', 'FLAC', 'Hi-Res', 'Master'], ['96K', '192K', 'FLAC'], ['320K', 'FLAC', 'Hi-Res'], ['128K', '320K', 'FLAC']],
 };
 
-for (const [source, expected] of Object.entries(otherSourceLabels)) {
-  test(`${source}: quality table keeps its existing platform order and generic labels`, () => {
-    const page = qualityPage();
+for (const [source, expected] of Object.entries(otherSourceLabels)) for (const version of [1, 2]) {
+  test(`${source} V${version}: quality table keeps platform order and uses the V2-only Apple overlay`, () => {
+    const page = qualityPage(version);
     page.render('ikun');
     const rows = page.render(source);
     assert.deepEqual(Array.from(page.SOURCE_PLUGINS[source]), ['wy.js', 'qq.js', 'kg.js', 'kw.js']);
-    assert.deepEqual(rows.map(renderedLabels), expected);
+    const apple = source === 'linglan' && version === 2;
+    assert.deepEqual(Array.from(page.sourcePlugins(source)), apple
+      ? ['wy.js', 'qq.js', 'kg.js', 'kw.js', 'am.js']
+      : ['wy.js', 'qq.js', 'kg.js', 'kw.js']);
+    assert.deepEqual(rows.map(renderedLabels), apple
+      ? [...expected, ['128K', '320K', 'ALAC', 'FLAC 24bit', 'Hi-Res']]
+      : expected);
   });
 }
+
+test('Linglan Apple quality badges and generated V2 manifest expose all five tiers without changing V1', async () => {
+  const list = ['128k', '320k', 'flac', 'flac24bit', 'hires'];
+  assert.deepEqual(await generatedQualities(2, 'am', 'linglan'), list);
+  assert.equal(Object.hasOwn(SOURCE_CONFIG.linglan.plugins, 'am.js'), false);
+  const page = qualityPage(1);
+  assert.equal(page.render('linglan').length, 4);
+  page.nodes.pluginApiVersion.value = '2';
+  assert.equal(page.render('linglan').length, 5);
+  assert.deepEqual(Array.from(page.sourceQualities('linglan')['am.js']), list);
+  page.nodes.pluginApiVersion.value = '1';
+  assert.equal(page.render('linglan').length, 4);
+});

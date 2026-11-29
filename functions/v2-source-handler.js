@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
+const { generateLinglanAppleSource } = require('./linglan-apple-source');
 
 // Reuse the public V1 wire algorithms at build time, without shipping its host
 // adapters. No request executes while this trusted local generator is loaded.
@@ -11,6 +12,9 @@ const scope = { exports: {}, require: createRequire(original), __dirname, consol
 vm.runInNewContext(fs.readFileSync(original, 'utf8') + '\nexports.generate = generateRequestHandler;', scope, { filename: original });
 
 function generateSourceHandler(config, platform, key, updateUrl) {
+  if (config.apiType === 'query' && config.appleSource === 'linglan' && platform === 'am') {
+    return generateLinglanAppleSource(config, key, updateUrl);
+  }
   let code = scope.exports.generate(config, platform + '.js', config.url, key, updateUrl);
   code = code.replace(/\(axios_1\.default \|\| axios_1\)\.post\(/g, '_sourcePost(sdk, ')
     .replace(/axios_1\.default\.get\(/g, '_sourceGet(sdk, ')

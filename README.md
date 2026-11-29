@@ -15,7 +15,7 @@
 | V1 | `plugins/*.js` | `/api/subscription.json` | `/plugins/qq.js` |
 | V2 | `plugins/v2/*.js` | `/api/v2/subscription`（也可用 `.json` 路由） | `/v2/plugins/qq`（也可用 `qq.js`） |
 
-V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.7**，酷我为 **1.0.9**，咪咕为 **1.0.6**，网易云为 **1.0.6**，QQ 为 **1.0.6**，Bilibili 为 **1.0.3**，Apple Music 为 **1.0.2**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
+V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.7**，酷我为 **1.0.9**，咪咕为 **1.0.6**，网易云为 **1.0.6**，QQ 为 **1.0.6**，Bilibili 为 **1.0.3**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
 
 公开酷狗 V1 1.3.9 / V2 1.0.6 修正评论网关路由，支持最热/最新排序与多条回复；已安装的酷狗插件需更新至对应版本。
 
@@ -66,7 +66,7 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 | 次合代 | 无需填写 | 网易云 / QQ / 酷狗 / 酷我 |
 | 星海 | 无需填写 | 网易云 / QQ / 酷狗 / 酷我 |
 | ikun | 需要坤音卡密（URL 参数仍为 `key`） | 网易云 / QQ / 酷狗 / 酷我 / Apple Music |
-| 聆澜 | 需要对应音源的 Key | 网易云 / QQ / 酷狗 / 酷我 |
+| 聆澜 | 需要对应音源的 Key | 网易云 / QQ / 酷狗 / 酷我 / Apple Music（仅 V2） |
 | OI | 需要当前会话的签名盐 | 网易云 / QQ / 酷狗 / 酷我 |
 | 万象 | 需要万象卡密 | 由万象提供的独立聚合订阅 |
 
@@ -78,7 +78,7 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 
 - 全豆要、次合代的 QQ 提供 `128k`、`320k`、`flac`。
 - 星海的酷我仅提供 `flac`，QQ 暂不开放 Hi-Res 和 `atmos_plus`。
-- 聆澜的 QQ 支持 `master`。
+- 聆澜的 QQ 支持 `master`；Apple Music 仅 V2 提供 `128k`、`320k`、`flac`、`flac24bit`、`hires`。
 - OI 的酷狗支持 `master`，不提供 `atmos_plus`；OI 各平台不提供 `flac24bit` 档位。
 
 ### ikun 的坤音卡密与取流协议
@@ -140,7 +140,7 @@ https://music.cwo.cc.cd/plugins/wy.js?source=cihedai
 https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 ```
 
-将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`，目前仅支持 ikun。单插件链接无需追加 `.json`。
+将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`，V1 支持 ikun，V2 支持 ikun 和聆澜。V2 的官方歌单、榜单和搜索联想向这两个 AM 来源开放；来源方已有搜索、歌词及专辑/歌手接口优先。搜索联想已预留 V2 协议入口，客户端暂未展示。聆澜 V2 可使用 `/v2/plugins/am?source=linglan&key=YOUR_KEY`。单插件链接无需追加 `.json`。
 
 ## ❓ 常见问题
 

@@ -1830,7 +1830,10 @@
 
         function selectClientVersion(version) {
             document.getElementById('pluginApiVersion').value = version;
-            if (selectedSource) generateLinks(true);
+            if (selectedSource) {
+                renderQualityGrid(selectedSource.source);
+                generateLinks(true);
+            }
         }
 
         // Plugin Configuration
@@ -1864,6 +1867,22 @@
             'cihedai':    { 'wy.js': ['128k','320k','flac','hires'], 'qq.js': ['96k','192k','flac'], 'kg.js': ['320k','flac','hires'], 'kw.js': ['flac'] },
             'quandouyao': { 'wy.js': ['128k','320k','flac','hires','master'], 'qq.js': ['96k','192k','flac'], 'kg.js': ['320k','flac','hires'], 'kw.js': ['128k','320k','flac'] },
         };
+
+        const SOURCE_V2_QUALITIES = {
+            'linglan': { 'am.js': ['128k', '320k', 'flac', 'flac24bit', 'hires'] },
+        };
+
+        function sourceQualities(source) {
+            const base = SOURCE_QUALITIES[source];
+            if (!base || document.getElementById('pluginApiVersion')?.value === '1') return base;
+            return { ...base, ...SOURCE_V2_QUALITIES[source] };
+        }
+
+        function sourcePlugins(source) {
+            const files = SOURCE_PLUGINS[source] || [];
+            if (document.getElementById('pluginApiVersion')?.value === '1') return files;
+            return [...new Set([...files, ...Object.keys(SOURCE_V2_QUALITIES[source] || {})])];
+        }
 
         // 插件默认音质 (音源配置为 null 时使用；与 plugins/*.js supportedQualities 对齐)
         const DEFAULT_QUALITIES = {
@@ -1908,7 +1927,7 @@
             const section = document.getElementById('qualitySection');
             const grid = document.getElementById('qualityGrid');
             const desc = document.getElementById('qualityDesc');
-            const qualities = SOURCE_QUALITIES[source];
+            const qualities = sourceQualities(source);
 
             if (!qualities) {
                 section.classList.remove('visible');
@@ -1921,7 +1940,7 @@
                 : '各平台支持的音质类型';
 
             // 平台顺序以 SOURCE_PLUGINS 为准，避免对象键顺序导致各音源表格错位
-            const files = SOURCE_PLUGINS[source] || Object.keys(qualities);
+            const files = sourcePlugins(source);
             files.forEach(file => {
                 const display = PLUGIN_DISPLAY[file];
                 if (!display) return;
@@ -2121,7 +2140,7 @@
             const grid = document.getElementById('pluginGrid');
             grid.innerHTML = '';
 
-            const supported = SOURCE_PLUGINS[selectedSource.source] || [];
+            const supported = sourcePlugins(selectedSource.source);
 
             PLUGINS.forEach(plugin => {
                 // 音源插件: 检查此音源是否支持
@@ -2142,7 +2161,7 @@
                 card.innerHTML = `
                     <div class="plugin-icon-circle" aria-hidden="true">${plugin.emoji}</div>
                     <div class="plugin-name">${plugin.name}</div>
-                    <div class="plugin-version">v${v2 ? (plugin.file === 'kg.js' ? '1.0.6' : plugin.file === 'kw.js' ? '1.0.7' : plugin.file === 'mg.js' ? '1.0.6' : plugin.file === 'wy.js' ? '1.0.5' : plugin.file === 'am.js' ? '1.0.1' : plugin.file === 'qq.js' ? '1.0.4' : '1.0.3') : plugin.version}</div>
+                    <div class="plugin-version">v${v2 ? (plugin.file === 'kg.js' ? '1.0.6' : plugin.file === 'kw.js' ? '1.0.7' : plugin.file === 'mg.js' ? '1.0.6' : plugin.file === 'wy.js' ? '1.0.5' : plugin.file === 'am.js' ? '1.0.3' : plugin.file === 'qq.js' ? '1.0.4' : '1.0.3') : plugin.version}</div>
                     <div class="plugin-badge ${plugin.requiresKey ? '' : 'free'}">${plugin.requiresKey ? '' : 'Free'}</div>
                     <button class="plugin-copy-btn">复制</button>
                     <div class="plugin-url-detail"></div>

@@ -5,7 +5,7 @@ These seven templates are adapted from this repository's public V1 providers at
 separate implementation and must not be copied into this family.
 
 Packages initially started at `1.0.0`; current releases are Kuwo `1.0.9`,
-Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.6`, Apple Music `1.0.2`,
+Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.6`, Apple Music `1.0.3`,
 Migu `1.0.6` and Bilibili `1.0.3`. This family preserves public-baseline dispatch, chart
 groups, import selection and media quality policy; Kuwo also retains its earlier
 search, album and artist catalog HTTPS fixes. Stable package IDs are:
@@ -74,6 +74,39 @@ Preserve nonempty `ekey` only for QQ and Kuwo; ignore it for NetEase, Kugou and
 Apple Music. Apple catalog, lyrics and key-template `/music/*` requests retain
 their existing `X-API-Key` authorization; media retains the native `apple-hls`
 descriptor. Other sources and free-plugin URL rules are unchanged.
+
+Official Apple playlists, charts, search suggestions and their sheet/chart
+collections are available for every supported AM source, including Ikun and
+Linglan. Source-provided handlers take priority: Ikun search, rich lyrics and
+album/artist metadata/members keep using its own API, without official preflight.
+Media and license protocols remain source-specific. Sources without Apple
+playback support do not gain an AM subscription entry.
+
+## Linglan Apple Music (V2 only)
+
+Linglan adds `cc.baka.am` to V2 subscriptions only. Use
+`/api/v2/subscription?source=linglan&key=YOUR_KEY` or
+`/v2/plugins/am?source=linglan&key=YOUR_KEY`. V1 Linglan remains unchanged.
+The five quality identifiers are `128k`, `320k`, `flac`, `flac24bit` and `hires`;
+they pass through without a wire mapping. A returned quality takes precedence
+over the requested quality.
+
+The AM plugin template implements Apple public catalog token discovery, song
+search, search suggestions, playlists, charts, collection members and raw TTML directly.
+`discovery.searchSuggestions` returns standard V2 pages of up to ten terms; its
+plugin entry is ready while the client UI does not yet expose it. Distribution
+injects only Linglan source configuration and non-official media, license and
+lyric-fallback requests. It sends the user's card only to Linglan's
+`https://source.shiqianjiang.cn/api/music/` API: GET `url`, POST `lyric` fallback,
+and POST `key`. Apple catalog/CDN requests never carry the card. Master HLS
+variants are selected in the AM template by the reference codec rule before the final media playlist
+is handed to the native `apple-hls` pipeline. Decryption and audio decoding stay
+in the client; no Ceru executor or embedded WASM is distributed.
+
+The supplied reference is credited to 聆澜 and declares MIT; its embedded version
+is `0.2.0` despite the filename `聆澜-AppleMusic-0.1.1.js`.
+Local fixture and native QuickJS tests do not establish remote account access,
+real Temari decryption or device playback. See [Apple protocol](../../docs/APPLE_MUSIC.md).
 
 ## Paging and imports
 

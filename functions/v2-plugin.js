@@ -8,7 +8,10 @@ const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Head
 function selectedSource(query = {}) {
   const source = query.source === undefined ? DEFAULT_SOURCE : query.source;
   if (typeof source !== 'string' || !Object.hasOwn(SOURCE_CONFIG, source)) throw new Error('Invalid source');
-  const config = SOURCE_CONFIG[source];
+  const baseConfig = SOURCE_CONFIG[source];
+  const config = baseConfig.v2Plugins
+    ? { ...baseConfig, plugins: { ...baseConfig.plugins, ...baseConfig.v2Plugins } }
+    : baseConfig;
   const supplied = query.key === undefined ? '' : query.key;
   if (typeof supplied !== 'string') throw new Error('Invalid key');
   const key = config.requiresKey ? supplied : config.builtinKey || '';
