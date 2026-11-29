@@ -1,0 +1,12 @@
+{
+  "id": "audit-public-kuwo-info",
+  "title": "Audit public Kuwo info accuracy independently",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Report audited limits; no runtime modification requested",
+  "createdAt": "2026-11-29T09:19:37.621923+00:00",
+  "branch": "main"
+}
