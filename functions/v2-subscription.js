@@ -23,7 +23,7 @@ exports.handler = async event => {
     for (const platform of PLATFORMS) {
       if (!V2_FREE_PLUGINS.includes(platform + '.js') && !Object.hasOwn(selected.config.plugins, platform + '.js')) continue;
       const manifest = manifestOf(readTemplate(platform), platform);
-      plugins.push({ id: manifest.id, name: manifest.name, author: manifest.author, version: manifest.version, url: pluginUrl(platform, selected) });
+      plugins.push({ id: manifest.id, name: manifest.name, author: manifest.author, version: manifest.version, url: pluginUrl(event, platform, selected) });
     }
   } catch { return reply(500, { error: 'V2 subscription unavailable' }); }
   return reply(200, { plugins });

@@ -21,8 +21,8 @@ function selectedSource(query = {}) {
   if (source === 'oi' && !/^[0-9a-f]{32}$/.test(key)) throw new Error('OI key must be 32 lowercase hexadecimal characters');
   return { source, config, key };
 }
-function pluginUrl(platform, selected) {
-  const base = (process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd').replace(/\/$/, '');
+function pluginUrl(event, platform, selected) {
+  const base = event.baseUrl.replace(/\/$/, '');
   let url = base + '/v2/plugins/' + platform + '.js';
   if (!V2_FREE_PLUGINS.includes(platform + '.js')) {
     url += '?source=' + encodeURIComponent(selected.source);
@@ -49,7 +49,7 @@ exports.handler = async event => {
   let template;
   try { template = readTemplate(platform); }
   catch { return reply(404, JSON.stringify({ error: 'V2 provider unavailable' })); }
-  const url = pluginUrl(platform, selected);
+  const url = pluginUrl(event, platform, selected);
   let injection = free ? 'const UPDATE_URL = ' + JSON.stringify(url) + ';' : generateSourceHandler(selected.config, platform, selected.key, url);
   if (platform === 'soda') {
     for (const [name, value] of [['SODA_DEFAULT_KEY', process.env.SODA_KEY], ['SODA_DEFAULT_SESSIONID', process.env.SODA_SESSIONID]]) {

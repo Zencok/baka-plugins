@@ -48,11 +48,24 @@ try {
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
+function parseBaseUrl(req) {
+  const host = req?.get?.('host') || req?.headers?.host;
+  if (host) {
+    const proto = req?.protocol || 'https';
+    return `${proto}://${host}`;
+  }
+  return process.env.BASE_URL || process.env.URL ||'https://music.cwo.cc.cd';
+}
+
 // ── 适配器 ──
 async function callHandler(handler, req, res) {
+  const baseUrl = parseBaseUrl(req)
   const event = {
     httpMethod: req.method,
+    host: req.hostname,
     path: req.path,
+    protocol: req.protocol,
+    baseUrl: baseUrl,
     rawUrl: req.originalUrl,
     queryStringParameters: req.query,
     headers: req.headers,
