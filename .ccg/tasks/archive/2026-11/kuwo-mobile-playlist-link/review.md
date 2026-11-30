@@ -1,0 +1,1 @@
+Local review: add newh5app/playlist_detail path recognition while preserving existing signed playlist handling. Regression uses the supplied share URL and asserts ID 3735487589. Public V1/V2: 18 tests passed. Internal playlist/source suites: 24 tests passed. No external Claude invoked. No live playlist contents or device behavior claimed.
