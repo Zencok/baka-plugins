@@ -6,38 +6,22 @@
 
 > 本项目整理与适配公开网络上的第三方接口，不提供或运营自有音源。使用前请阅读[法律声明与免责条款](#法律声明与免责条款)，尊重版权、支持正版。
 
-## V1 与 V2 分发
+## 选择插件版本
 
-本仓库保留最新 V1 公开插件实现与原路由；V2 从这些公开接口独立适配，不使用 LyraMesh 内部插件的 QQ 歌单、酷狗等接口。
+在[订阅页面](https://music.cwo.cc.cd/)选择客户端支持的版本。V1 和 V2 的订阅地址不同，请勿混用；页面默认生成 V2 链接。
 
-| 版本 | 模板 | 订阅 | 插件 |
-| --- | --- | --- | --- |
-| V1 | `plugins/*.js` | `/api/subscription.json` | `/plugins/qq.js` |
-| V2 | `plugins/v2/*.js` | `/api/v2/subscription`（也可用 `.json` 路由） | `/v2/plugins/qq`（也可用 `qq.js`） |
+| 版本 | 订阅地址 | 单插件地址示例 |
+| --- | --- | --- |
+| V1 | `/api/subscription.json` | `/plugins/qq.js` |
+| V2 | `/api/v2/subscription` | `/v2/plugins/qq.js` |
 
-V2 七个平台 ID 为 `cc.baka.{am,wy,qq,kg,kw,mg,bilibili}`，酷狗版本为 **1.0.9**，酷我为 **1.1.3**，咪咕为 **1.0.7**，网易云为 **1.0.7**，QQ 为 **1.0.7**，Bilibili 为 **1.0.5**，Apple Music 为 **1.0.3**。本次按各平台公开 V1 基线恢复类型分派、排行榜分组、导入筛选与音质策略；酷我保留此前 HTTPS 修复。网易云/酷狗/酷我的歌词搜索保留原歌曲 ID 与完整业务元数据，不再返回旧版显示名 `platform` 身份别名，以兼容客户端严格身份校验。V1/V2 分别独立发版。客户端仅允许这套公开 V2 插件绑定 LX 解析器；内部 `lyra.mesh.*` 使用内部来源。
+V2 订阅也支持 `/api/v2/subscription.json`。V2 的 Key 和 source 参数不需要添加 `.json`。例如：
 
-公开酷狗 V1 1.3.9 / V2 1.0.6 修正评论网关路由，支持最热/最新排序与多条回复；已安装的酷狗插件需更新至对应版本。
+```text
+https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
+```
 
-评论附图边界：酷狗通过同一响应内真实 `pid` 父记录保留纯图引用；Bilibili 合并 `top_replies` 与 `top.upper` 两个置顶槽并去重；酷我明文图片 URL 的百分号编码与签名查询保持原字节，仅对编码包装地址解码一次。
-
-评论图片：酷狗 V1 **1.4.2** / V2 **1.0.9**、QQ V1 **1.3.7** / V2 **1.0.7**、酷我 V1 **1.3.0** / V2 **1.1.3**、Bilibili V1 **2.1.5** / V2 **1.0.5** 保留接口返回的附图，统一输出 `images: [{url, thumbnailUrl?, width?, height?}]`，包括回复、已有引用对象和纯图评论。酷我解码原图/缩图地址一次；Bilibili 首个原生页包含去重后的置顶评论，客户端小页切片不会丢失普通评论。保留原始 HTTP/HTTPS 协议，不将头像、挂件、表情或语音资源冒充附图。网易云、咪咕的本次原接口样本未出现可确认的图片附件字段，Apple Music 未声明评论能力，这三个平台保持原有接口和版本；空样本不代表永远不支持图片。
-
-公开酷狗 V2 1.0.5 修复歌词请求头类型不匹配导致的歌词获取失败。
-
-咪咕 V2 评论已改用官方 `user/comment/stack/v1.0` 接口，使用歌曲原生 ID；仅有版权 ID 的旧记录先查询歌曲身份。按最新评论 ID 续页，不重复合并热门预览。原网页评论路径现已跳转为网站 HTML，不能再作为评论 JSON 使用；服务错误及异常响应仍明确报错，不伪装成空评论。评论总数仅接受字符串或数字，超出请求页宽的响应明确报错。已安装咪咕 V2 插件需更新至 1.0.5。
-
-公开 V1/V2 的网易云、QQ、酷狗、酷我、咪咕和 Bilibili 评论支持真正的上游最热/最新排序，默认最热；Apple Music 不声明评论能力。评论和每条回复分别保留头像，统一转义换行；被引用的父评论单独返回 `quote`，不充当楼层回复。支持的线程通过 `replyContext` 按需分页，列表加载不会逐条预取线程。上游给出的预览不等同于完整线程；不可用的服务会明确报错。
-
-集成约定：V2 `comments.list` 接受 `sort: "hot" | "latest"`（兼容 `new`/`newest`），可选 `replyContext` 为插件返回的不透明对象；续页必须原样保留 entity、sort、limit 和 replyContext。评论项可带 `replyCount`、`replyContext`、`quote`。V1 `getMusicComments(entity, page, { sort, replyContext })` 使用同样语义，第三参数也兼容排序字符串；原有二参数调用默认读取热评。
-
-本次修复 V2 歌单分类的分组与常用分类，按各自旧版公开插件分别保留分类和常用项顺序、ID 类型及筛选参数；已安装插件需在客户端更新后获得修复。客户端需支持扁平分类的分组字段，以及首页独立返回的常用分类 `pinned` 数组。
-
-网页默认生成 V2 链接，可选择 V1。V2 导入依据响应内容，不依赖文件名、URL 后缀或 MIME；Key 和 source 不需要追加 `.json`。示例：`/api/v2/subscription?source=ikun&key=YOUR_KEY`。含 Key 的链接请勿公开分享。
-
-V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首行协议标记。Netlify 使用 `zisi` 打包器并包含运行时生成器，订阅和下载都走函数路由。
-
-开发验证：`npm test`；设置 `BAKA_V2_PROBE` 为客户端 `v2_probe` 可执行文件路径后，测试会逐个检查全部音源生成的插件。`python tests/v2-native-distribution.py PATH_TO_BAKA_FFI SUBSCRIPTION_URL` 可通过真实客户端 Rust 下载、校验并恢复整份订阅。`BAKA_NETLIFY_BUNDLES` 指向已解压的官方 Netlify 函数包时，会额外验证脱离仓库的函数运行结果。
+支持评论的平台可查看最热／最新评论和回复。酷狗、QQ、酷我和 Bilibili 支持接口提供的评论图片；图片显示与预览需要客户端支持。Apple Music 不提供评论功能。
 
 ## 🚀 开始使用
 
@@ -50,15 +34,15 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 
 ## 🎼 支持的平台
 
-| 平台 | 保留的 V1 版本（各平台 V2 版本见上文） | 使用说明 |
-|---|---|---|
-| Apple Music | `0.1.1` | 通过 ikun 导入；支持搜索、专辑、歌手和歌词，播放需客户端支持，功能仍在验证中 |
-| 网易云音乐 | `1.2.2` | 需选择音源，支持歌单导入与个人推荐 |
-| QQ 音乐 | `1.3.7` | 需选择音源，支持个人推荐 |
-| 酷狗音乐 | `1.4.2` | 需选择音源，支持个人推荐 |
-| 酷我音乐 | `1.3.0` | 需选择音源，支持个人推荐 |
-| 咪咕音乐 | `1.3.8` | 免密，内置官方线路 |
-| Bilibili | `2.1.5` | 免密，支持视频与收藏夹，部分内容需登录 |
+| 平台 | V1 | V2 | 使用说明 |
+| --- | --- | --- | --- |
+| Apple Music | `0.1.1` | `1.0.3` | 按来源选择；播放需要客户端支持 |
+| 网易云音乐 | `1.2.2` | `1.0.7` | 需选择来源；支持歌单广场与每日推荐 |
+| QQ 音乐 | `1.3.7` | `1.0.7` | 需选择来源；支持歌曲推荐 |
+| 酷狗音乐 | `1.4.2` | `1.0.9` | 需选择来源；支持歌曲推荐 |
+| 酷我音乐 | `1.3.0` | `1.1.3` | 需选择来源；支持歌曲推荐 |
+| 咪咕音乐 | `1.3.8` | `1.0.7` | 免密，使用官方链路 |
+| Bilibili | `2.1.5` | `1.0.5` | 免密；部分内容需要登录 |
 
 热搜、MV、个人推荐等功能以所用客户端的支持情况为准，歌曲、音质和视频画质以平台实际提供的内容为准。
 
@@ -80,27 +64,23 @@ V2 动态响应禁止共享缓存和内容变换，下载内容必须保留首�
 
 以播放器中显示的可选音质为准。不同音源的可用档位可能不同，高音质无法播放时，可以尝试较低音质或更换音源。
 
-- 全豆要、次合代的 QQ 提供 `128k`、`320k`、`flac`。
-- 星海的酷我仅提供 `flac`，QQ 暂不开放 Hi-Res 和 `atmos_plus`。
-- 聆澜的 QQ 支持 `master`；Apple Music 仅 V2 提供 `128k`、`320k`、`flac`、`flac24bit`、`hires`。
-- OI 的酷狗支持 `master`，不提供 `atmos_plus`；OI 各平台不提供 `flac24bit` 档位。
+- 全豆要、次合代的 QQ 提供标准、高品质和无损音质。
+- 星海的酷我仅提供无损音质，QQ 暂不开放 Hi-Res 和空间音频 Plus。
+- 聆澜的 QQ 支持母带；Apple Music 仅 V2 提供标准、高品质、无损、24-bit 无损和 Hi-Res。
+- OI 的酷狗支持母带，不提供空间音频 Plus；OI 各平台不提供 24-bit 无损档位。
 
-### ikun 的坤音卡密与取流协议
+### ikun 的坤音卡密
 
-V1/V2 均保留 `source=ikun`，订阅和单插件链接的 `key` 填写用户的坤音卡密。媒体取流统一请求 `POST https://c.wwwweb.top/app/getUrl`，使用 `Content-Type: application/json` 和 JSON 请求体 `{platform,musicId,quality,authst}`；卡密通过 `authst` 传递，媒体请求不发送 `X-API-Key`。显式请求头与坤音一致：`Content-Type: application/json`、`Accept-Encoding: gzip`、`User-Agent: okhttp/5.5.1`；不发送 `Accept`、`Origin`、`Referer`，`Content-Length` 和 `Host` 由传输层生成。
+在订阅页面选择 ikun，并填写自己的坤音卡密。V1 和 V2 的链接都使用 `source=ikun` 和 `key` 参数；无需手动设置请求头或其他鉴权字段。
 
-V2 示例：`/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD`、`/v2/plugins/wy?source=ikun&key=YOUR_KUNYIN_CARD`。
+| 平台 | 可选音质 |
+| --- | --- |
+| 网易云 | 标准、高品质、无损、Hi-Res、空间音频 Atmos／Plus、母带 |
+| QQ / 酷我 | 标准、高品质、无损、Hi-Res、空间音频 Atmos、母带 |
+| 酷狗 | 标准、高品质、无损、Hi-Res、母带 |
+| Apple Music | 高品质、无损、Hi-Res |
 
-平台映射为 `wy → wyy`、`tx/qq → qq`、`kg → kugou`、`kw → kuwo`、`am → apple`。客户端音质列表如下，均不提供 `flac24bit`：
-
-| 平台 | 客户端音质 |
-|---|---|
-| 网易云 | `128k`、`320k`、`flac`、`hires`、`atmos`、`atmos_plus`、`master` |
-| QQ / 酷我 | `128k`、`320k`、`flac`、`hires`、`atmos`、`master` |
-| 酷狗 | `128k`、`320k`、`flac`、`hires`、`master` |
-| Apple Music | `320k`、`flac`、`hires` |
-
-仅 ikun 的网易云（wy→wyy）环绕档位在请求与响应之间双向转换：客户端 `atmos` 对应上游 `atmos_plus`，客户端 `atmos_plus` 对应上游 `atmos`；返回的 `quality` 转回客户端词汇。QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传上游返回的非空 `ekey`，网易云 / 酷狗 / Apple Music 忽略该字段。Apple Music 的目录、歌词和密钥模板仍使用原有 `/music/*` 接口及 `X-API-Key` 鉴权，媒体取流保持 `apple-hls` 原生播放描述。
+具体可用音质以歌曲、音源权限和客户端显示为准。
 
 ### OI 的 Key
 
@@ -112,39 +92,41 @@ V2 示例：`/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD`、`/v2/plugi
 
 ## 🔗 直接使用链接
 
+以下示例适用于 V2。使用 V1 客户端时，请在订阅页面切换为 V1 后复制链接。
+
 ### 免费音源订阅
 
 | 音源 | 订阅链接 |
 |---|---|
-| 全豆要 | https://music.cwo.cc.cd/api/subscription.json?source=quandouyao.json |
-| 次合代 | https://music.cwo.cc.cd/api/subscription.json?source=cihedai.json |
-| 星海 | https://music.cwo.cc.cd/api/subscription.json?source=xinghai.json |
+| 全豆要 | https://music.cwo.cc.cd/api/v2/subscription?source=quandouyao |
+| 次合代 | https://music.cwo.cc.cd/api/v2/subscription?source=cihedai |
+| 星海 | https://music.cwo.cc.cd/api/v2/subscription?source=xinghai |
 
 ### 需要 Key 的订阅
 
 ```text
-https://music.cwo.cc.cd/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json
-https://music.cwo.cc.cd/api/subscription.json?source=linglan&key=YOUR_KEY.json
-https://music.cwo.cc.cd/api/subscription.json?source=oi&key=YOUR_OI_SALT.json
+https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD
+https://music.cwo.cc.cd/api/v2/subscription?source=linglan&key=YOUR_KEY
+https://music.cwo.cc.cd/api/v2/subscription?source=oi&key=YOUR_OI_SALT
 ```
 
-将 `YOUR_KUNYIN_CARD` 替换为坤音卡密，`YOUR_KEY` 替换为对应音源的 Key，`YOUR_OI_SALT` 替换为 OI 签名盐。订阅链接需保留 `.json` 后缀；Key 包含特殊字符时，请使用订阅页面生成链接。
+将 `YOUR_KUNYIN_CARD` 替换为坤音卡密，`YOUR_KEY` 替换为对应音源的 Key，`YOUR_OI_SALT` 替换为 OI 签名盐。Key 包含特殊字符时，请使用订阅页面生成链接。
 
 ### 单插件导入
 
 | 平台 | 免密导入链接 |
 |---|---|
-| 咪咕音乐 | https://music.cwo.cc.cd/plugins/mg.js |
-| Bilibili | https://music.cwo.cc.cd/plugins/bilibili.js |
+| 咪咕音乐 | https://music.cwo.cc.cd/v2/plugins/mg.js |
+| Bilibili | https://music.cwo.cc.cd/v2/plugins/bilibili.js |
 
 其他平台需指定音源，例如网易云：
 
 ```text
-https://music.cwo.cc.cd/plugins/wy.js?source=cihedai
-https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
+https://music.cwo.cc.cd/v2/plugins/wy.js?source=cihedai
+https://music.cwo.cc.cd/v2/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 ```
 
-将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`，V1 支持 ikun，V2 支持 ikun 和聆澜。V2 的官方歌单、榜单和搜索联想向这两个 AM 来源开放；来源方已有搜索、歌词及专辑/歌手接口优先。搜索联想已预留 V2 协议入口，客户端暂未展示。聆澜 V2 可使用 `/v2/plugins/am?source=linglan&key=YOUR_KEY`。单插件链接无需追加 `.json`。
+将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`；V2 可选择 ikun 或聆澜，V1 仅支持 ikun。单插件链接无需追加 `.json`。
 
 ## ❓ 常见问题
 
@@ -156,7 +138,7 @@ https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 
 先切换音质、换一首歌重试，再检查音源 Key 或平台登录是否有效；仍不可用时，可更换音源并重新导入对应插件。
 
-### 更新后没有热搜、MV 或个人推荐
+### 没有热搜、MV、个人推荐或评论图片
 
 先在播放器中更新插件，再确认客户端支持对应功能。刷新订阅后，请检查已安装的插件版本是否与上方列表一致。
 
@@ -187,7 +169,7 @@ npm start
 
 打开 `http://localhost:3000`，无需构建。可通过 `PORT` 修改端口，通过 `BASE_URL` 设置订阅与更新链接使用的服务地址。
 
-项目包含 Vercel 和 Netlify 配置，两者均提供上述 V1/V2 路由。Netlify 的 V2 订阅与插件下载必须重写到对应函数，并打包 `plugins/**` 和 `functions/**`；后者包含运行时读取的音源生成器。音源配置见 [functions/source-config.js](./functions/source-config.js)，Apple Music 客户端接入说明见 [集成文档](docs/APPLE_MUSIC.md)。
+项目包含 Vercel 和 Netlify 部署配置，均提供 V1/V2 订阅与插件地址。音源配置见 [functions/source-config.js](./functions/source-config.js)。需要开发插件时，请参阅[插件开发指南与 Skill](https://github.com/Zencok/baka-plugin-dev)。
 
 ---
 
@@ -239,20 +221,3 @@ npm start
 1. 如认为本仓库代码、分发插件、订阅页面或文档侵犯您的合法权益，请通过 [GitHub Issues](https://github.com/Zencok/baka-plugins/issues) 联系维护者，提供涉及文件或链接、问题描述、权利依据及可联系的方式。请勿公开提交身份证件、账号凭据或其他敏感资料；必要时可先请求另行沟通。
 2. 维护者将根据所提供的信息核查，并对本项目可控制范围内的问题采取更正、移除、停用相关入口或其他适当措施。涉及独立音源、平台内容、账号或收费服务的问题，也请同时联系对应提供者或权利人。
 3. 本声明不替代各文件或组件适用的许可，也不扩大已有授权范围。与适用法律的强制性规定冲突的，以该规定为准；部分条款无效不影响其他条款依法适用。
-
-
-酷狗 1.3.7 支持榜单分页：传入页码每页100首，并返回 `isEnd`；省略页码时取齐榜单。TOP500 可加载全部500首。
-
-### 专辑搜索元数据（2026-11-29）
-
-公开 V1/V2 专辑搜索保留酷我 `musiccnt`、QQ `song_count`、网易云 `size` 为 `worksNum`；有效零值保留，缺失/无效总数保持未知。网易云缺失或无效发行时间不会中断整页。咪咕优先保留明确零值，但当前实测搜索接口只返回发行日期，不提供歌曲总数；Bilibili 专辑入口使用视频搜索，已有发布日期，没有分 P 数时不推断歌曲总数。未增加逐条详情请求。
-
-酷我歌手搜索头像修复：V1 **1.2.4** / V2 **1.0.7** 将原生相对头像路径转换为完整 HTTPS 图片地址。
-
-酷我歌单导入修复：V1 **1.2.8** / V2 **1.1.1** 保留账号链接原始查询参数，按源接口页数遍历；账号链接不可用时提示刷新链接，避免静默改为匿名歌单。保留源歌单歌曲数，并以实际完整可返回的去重曲目数分页导入。电台收藏链接返回电台 ID 而非歌曲时明确提示使用音乐歌单。
-
-酷我歌曲详情：V1 **1.2.8** / V2 **1.1.1** 全部采用 musicpay 精确歌曲 ID 查询，刷新缓存的详情与音质，不依赖 H5 详情或同名歌曲搜索。缺少详情或接口不可用时不伪造音质。歌词接口自身的独立回退保持不变。
-
-Artist navigation metadata: Kuwo V1 1.3.0 / V2 1.1.3 resolves original artistinfo images; Bilibili V1 2.1.5 / V2 1.0.5 resolves uploader card images; Kugou V1 1.4.2 / V2 1.0.9 retains signed image fallback after metadata failure. Migu V1 1.3.8 / V2 1.0.7 parses the original artist-song template response directly, including its malformed subtitle field, through native V2 HTTP.
-
-网易云歌手头像：V1 **1.2.2** / V2 **1.0.7** 对原始 CDN 使用 500×500 缩略图，搜索、歌曲歌手引用和歌手详情一致处理，减少超大原图的下载带宽与头像加载延迟。
