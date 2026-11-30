@@ -26,7 +26,7 @@ test('isolated Netlify bundles serve every configured V2 subscription and provid
       vm.runInNewContext(response.body, context, { timeout: 1000 });
       assert.equal(context.module.exports.manifest.id, entry.id);
       assert.equal(context.module.exports.manifest.srcUrl, entry.url);
-      assert.equal(context.module.exports.manifest.version, platform === 'soda' ? '1.0.9' : platform === 'kg' ? '1.0.9' : platform === 'kw' ? '1.1.3' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.7' : '1.0.5');
+      assert.equal(context.module.exports.manifest.version, platform === 'soda' ? '1.0.9' : platform === 'kg' ? '1.1.0' : platform === 'kw' ? '1.1.4' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.7' : '1.0.5');
     }
   }
 });

@@ -62,7 +62,7 @@ try:
         seen.add(manifest["id"])
         for field in ["name", "author", "version"]:
             assert manifest[field] == entry[field], f"Subscription {field} mismatch"
-        assert manifest["version"] == {"am": "1.0.3", "wy": "1.0.7", "qq": "1.0.7", "kg": "1.0.9", "kw": "1.1.3", "mg": "1.0.7", "bilibili": "1.0.5"}[manifest["id"].rsplit(".", 1)[-1]]
+        assert manifest["version"] == {"am": "1.0.3", "wy": "1.0.7", "qq": "1.0.7", "kg": "1.1.0", "kw": "1.1.4", "mg": "1.0.7", "bilibili": "1.0.5"}[manifest["id"].rsplit(".", 1)[-1]]
         packages.append({"id": manifest["id"], "source": source, "enabled": True, "variables": {}})
     take(library.baka_restore_plugins(engine, json.dumps({"plugins": packages, "bindings": []}).encode()))
     print(json.dumps({"nativeFetchInspectAndRestore": True, "providers": sorted(seen)}))

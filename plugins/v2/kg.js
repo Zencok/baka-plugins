@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -35,6 +35,7 @@ const manifest = {
     "comments.list",
     "links.resolve",
     "links.share",
+    "recognition.identify",
   ],
   userVariables: [
     {
@@ -387,6 +388,121 @@ function createOperations(sdk) {
   }
   function kgVariables() {
     return true ? sdk.settings || {} : {};
+  }
+
+  function recognizeError(message, code = "temporary_unavailable") {
+    return Object.assign(new Error(message), { code });
+  }
+  function recognizeString(...values) {
+    for (const value of values) {
+      if ((typeof value === "string" || typeof value === "number") && String(value).trim())
+        return String(value).trim();
+    }
+    return "";
+  }
+  function recognizeHash(...values) {
+    return values.find((value) => typeof value === "string" &&
+      /^[a-f\d]{32}$/i.test(value) && !/^0{32}$/.test(value));
+  }
+  function recognizeItem(raw) {
+    const baseHash = recognizeHash(raw.hash, raw.hash_128, raw.FileHash);
+    const highHash = recognizeHash(raw.hash_320, raw["320hash"]);
+    const losslessHash = recognizeHash(raw.hash_flac, raw.sqhash);
+    const hiresHash = recognizeHash(raw.hash_high, raw.ResFileHash);
+    const id = baseHash || highHash || losslessHash || hiresHash;
+    if (!id) return null;
+    const album = Array.isArray(raw.album) ? raw.album[0] : null;
+    const authors = Array.isArray(raw.authors) ? raw.authors.filter((value) =>
+      value && typeof value === "object" && !Array.isArray(value)) : [];
+    const singerList = authors.map((value) => ({
+      id: value.author_id,
+      name: recognizeString(value.author_name),
+    })).filter((value) => value.name);
+    const milliseconds = raw.timelength ?? raw.timelength_128;
+    const duration = Number(milliseconds ?? raw.duration);
+    const dist = raw.dist == null || raw.dist === "" ? NaN : Number(raw.dist);
+    const qualities = {};
+    for (const [quality, hash] of [["128k", baseHash], ["320k", highHash],
+      ["flac", losslessHash], ["hires", hiresHash]]) {
+      if (hash) qualities[quality] = { hash };
+    }
+    const artwork = recognizeString(raw.union_cover, album?.sizable_cover,
+      raw.album_sizable_cover, raw.cover).replace(/^\/\//, "https://")
+      .replace(/^http:\/\//i, "https://").replace(/\{size\}/g, "400")
+      .replace("c1.kgimg.com", "imge.kugou.com");
+    return {
+      id,
+      type: "music",
+      hash: id,
+      title: recognizeString(raw.songname, raw.filename, raw.name),
+      artist: recognizeString(raw.singername, raw.author_name, raw.singer,
+        singerList.map((value) => value.name).join(", ")),
+      singerList,
+      album: recognizeString(album?.albumname, raw.album_name, raw.albumname) || undefined,
+      album_id: album?.album_id ?? album?.albumid ?? raw.album_id ?? raw.albumid,
+      album_audio_id: raw.album_audio_id ?? raw.mixsongid,
+      audio_id: raw.audio_id,
+      artwork: /^https?:\/\//i.test(artwork) ? artwork : undefined,
+      duration: Number.isFinite(duration) && duration > 0
+        ? duration / (milliseconds != null ? 1000 : 1) : undefined,
+      "320hash": highHash,
+      sqhash: losslessHash,
+      ResFileHash: hiresHash,
+      qualities,
+      confidence: Number.isFinite(dist) ? Math.max(0, Math.min(1, 1 - dist)) : undefined,
+    };
+  }
+  async function identify(payload) {
+    if (!payload || payload.format !== "s16le" || payload.sampleRate !== 8000 ||
+      payload.channels !== 1 || typeof payload.audioBase64 !== "string" ||
+      !payload.audioBase64.length || payload.audioBase64.length > 22369624 ||
+      payload.audioBase64.length % 4 !== 0 ||
+      /[^A-Za-z0-9+/=]/.test(payload.audioBase64) ||
+      !/^[A-Za-z0-9+/]*={0,2}$/.test(payload.audioBase64)) {
+      throw recognizeError("Recognition requires mono 8000 Hz signed 16-bit PCM", "invalid_request");
+    }
+    const pcm = sdk.bytes.encode(payload.audioBase64, "base64");
+    if (!pcm.length || pcm.length > 32 * 1024 * 1024 || pcm.length % 4 !== 0)
+      throw recognizeError("Invalid recognition audio data", "invalid_request");
+    const salt = "OIlwieks28dk2k092lksi2UIkp";
+    const now = Date.now();
+    const clienttime = String(Math.floor(now / 1000));
+    const mid = hash("md5", "bakamusic-recognize-device-v1");
+    const params = {
+      area_code: "1", appid: "1005", clienttime, clientver: "20489", dfid: "-",
+      fpid: String(now), include_unpublish: "1", mid, multi_result: "1", useid: "0", uuid: "-",
+    };
+    const signed = Object.keys(params).sort().map((key) => key + "=" + params[key]).join("");
+    params.signature = sdk.crypto.hash("md5", sdk.bytes.encode(salt + signed) + pcm + sdk.bytes.encode(salt));
+    const response = await sdk.http.request({
+      url: "https://gateway.kugou.com/fingerprint.service/v1/music_trackid_mulit?" + formEncode(params),
+      method: "POST",
+      headers: {
+        dfid: "-", clienttime, mid, "kg-rc": "1", "kg-thash": "5d816a0", "kg-rec": "1",
+        "kg-rf": "B9EDA08A64250DEFFBCADDEE00F8F25F", "User-Agent": "KuGou/11490 (Android)",
+        "Content-Type": "application/octet-stream",
+      },
+      bodyHex: pcm,
+      responseType: "text",
+      timeoutMs: 25000,
+      maxRedirects: 0,
+    });
+    if (response.status < 200 || response.status >= 300)
+      throw recognizeError("Recognition request failed (" + response.status + ")",
+        response.status === 429 ? "rate_limited" : "temporary_unavailable");
+    let body;
+    try {
+      if (typeof response.body !== "string" || response.body.length > 4 * 1024 * 1024) throw new Error();
+      body = JSON.parse(response.body);
+    } catch (_) {
+      throw recognizeError("Invalid recognition response");
+    }
+    if (!body || !Array.isArray(body.data) || body.status === 0 ||
+      (body.error_code != null && Number(body.error_code) !== 0))
+      throw recognizeError("Recognition service rejected the audio; retry recognition");
+    return { candidates: body.data.filter((value) => value && typeof value === "object" &&
+      !Array.isArray(value)).map(recognizeItem).filter(Boolean)
+      .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)) };
   }
 
   // Shared cover and artist identity normalization.
@@ -1617,7 +1733,8 @@ function createOperations(sdk) {
 
   async function getMusicInfo(musicBase) {
     if (musicBase.kg_daily) return { ...musicBase, platform: "酷狗音乐" };
-    if (musicBase.artwork && musicBase.qualities && Object.keys(musicBase.qualities).length > 0) {
+    if (musicBase.artwork && musicBase.qualities && Object.keys(musicBase.qualities).length > 0 &&
+      Object.values(musicBase.qualities).every((quality) => quality && quality.size)) {
       return {
         id: musicBase.id,
         hash: musicBase.hash || musicBase.id,
@@ -3107,6 +3224,7 @@ function createOperations(sdk) {
     comments: getMusicComments,
     importSheet: importCollection,
     share: getMusicDetailPageUrl,
+    identify,
   };
 }
 
@@ -3159,6 +3277,7 @@ const handlers = {
     resolve: async ({ url }, sdk) => operations(sdk).importSheet(url),
     share: async ({ entity }, sdk) => operations(sdk).share(entity),
   },
+  recognition: { identify: async ({ payload }, sdk) => operations(sdk).identify(payload) },
 };
 // Bind every public page cursor to its catalog/account request. Only digests and
 // bounded paging state cross the boundary; credentials and entity metadata do not.
