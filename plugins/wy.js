@@ -1,6 +1,12 @@
 // {{REQUEST_HANDLER}}
 
 "use strict";
+
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
 Object.defineProperty(exports, "__esModule", { value: true });
 
 const axios_1 = require("axios");
@@ -1613,22 +1619,21 @@ async function getHotSearch() {
     .map(word => word.trim()))].slice(0, 30);
 }
 
-function getPluginSiteUrl(path, fallback) {
-  const match = String(module.exports.srcUrl || '').match(/^(https?:\/\/(?:\[[^\]]+\]|[^/?#:@]+)(?::\d+)?)\/api\/plugins\/(?:source|xheaders)\//i);
-  return match ? match[1] + path : fallback;
-}
+function getPluginSiteUrl(path) {
+    return dailyServerUrl(path, wyVariables());
+  }
 function wyVariables() {
   return typeof env !== 'undefined' && typeof env.getUserVariables === 'function' ? env.getUserVariables() || {} : {};
 }
 
 async function getDailyRecommendations() {
-  const connectUrl = getPluginSiteUrl('/connect', 'https://mc.vsaa.cn/connect') + '?platform=wy';
+  const connectUrl = getPluginSiteUrl('/connect') + '?platform=wy';
   const result = { title: '每日推荐', accountName: '网易云音乐', connectUrl };
   const token = String(wyVariables().wy_user_id || '').trim();
   if (!token) return { ...result, state: 'unconfigured' };
   if (!/^wy_[a-f0-9]{48}$/.test(token)) return { ...result, state: 'login_required' };
   try {
-    const response = await axios_1.default.get(getPluginSiteUrl('/api/wy/recommendations/daily', 'https://mc.vsaa.cn/api/wy/recommendations/daily'), {
+    const response = await axios_1.default.get(getPluginSiteUrl('/api/wy/recommendations/daily'), {
       headers: { 'X-User-Id': token }, timeout: 60000,
     });
     const body = response.data;
@@ -1660,11 +1665,13 @@ async function getDailyRecommendations() {
 
 module.exports = {
   getDailyRecommendations,
-  userVariables: [{ key: "wy_user_id", name: "网易云连接码", hint: "在 https://mc.vsaa.cn/connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。" }],
+  userVariables: [{ key: "wy_user_id", name: "网易云连接码", hint: "在所选服务的 /connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。" },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
+  ],
   getHotSearch,
   platform: "网易云音乐",
   author: "BakaMusic",
-  version: "1.2.2",
+  version: "1.2.3",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-store",

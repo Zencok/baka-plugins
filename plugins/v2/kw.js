@@ -3,6 +3,12 @@
 
 "use strict";
 
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
+
 // Public BakaMusic protocols, statically migrated to the QuickJS V2 SDK.
 const manifest = {
   apiVersion: 2,
@@ -10,7 +16,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.4",
+  version: "1.1.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -39,8 +45,9 @@ const manifest = {
     {
       key: "kw_user_id",
       name: "酷我连接码",
-      hint: "连接酷我账号后，将 kw_ 开头的连接码填入此处：https://mc.vsaa.cn/connect?platform=kw",
+      hint: "连接酷我账号后，将 kw_ 开头的连接码填入此处；登录入口为所选服务的 /connect?platform=kw",
     },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
   ],
   hints: {
     importMusicSheet: [
@@ -2199,12 +2206,8 @@ function createOperations(sdk) {
     ].slice(0, 30);
   }
 
-  function getPluginSiteUrl(path, fallback) {
-    const source = String((typeof UPDATE_URL === "string" ? UPDATE_URL : "") || "");
-    const match = source.match(
-      /^(https?:\/\/(?:\[[^\]]+\]|[^/?#:@]+)(?::\d+)?)\/api\/plugins\/(?:source|xheaders)\//i,
-    );
-    return match ? match[1] + path : fallback;
+  function getPluginSiteUrl(path) {
+    return dailyServerUrl(path, kwVariables());
   }
   function kwVariables() {
     return true ? sdk.settings || {} : {};
@@ -2340,10 +2343,7 @@ function createOperations(sdk) {
     if (!/^kw_[a-f0-9]{48}$/.test(key)) throw dailyFailure("login_required");
     try {
       const response = await httpGet(
-        getPluginSiteUrl(
-          "/api/kw/recommendations/daily",
-          "https://mc.vsaa.cn/api/kw/recommendations/daily",
-        ),
+        getPluginSiteUrl("/api/kw/recommendations/daily"),
         {
           headers: { "X-User-Id": key },
           timeout: 60000,
@@ -2368,7 +2368,7 @@ function createOperations(sdk) {
     const base = {
       title: "每日三十首",
       accountName: "酷我音乐",
-      connectUrl: getPluginSiteUrl("/connect", "https://mc.vsaa.cn/connect") + "?platform=kw",
+      connectUrl: getPluginSiteUrl("/connect") + "?platform=kw",
     };
     try {
       const result = await getMusicSheetInfo({ id: "kw-daily" }, 1);

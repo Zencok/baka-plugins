@@ -44,7 +44,7 @@ test('connection configuration is plugin-owned and missing/invalid keys never ma
   const result = await f.plugin.getDailyRecommendations();
   assert.equal(result.state, 'unconfigured');
   assert.equal(result.title, '每日三十首');
-  assert.equal(result.connectUrl, 'https://mc.vsaa.cn/connect');
+  assert.equal(result.connectUrl, 'https://ms.xianyumusic.cn/connect');
   f.variables({ qq_user_id: 'bad\r\nkey' });
   assert.equal((await f.plugin.getDailyRecommendations()).state, 'login_required');
   assert.equal(f.requests.length, 0);
@@ -63,7 +63,7 @@ test('user ID stays in headers; tid opens through the normal paginated playlist 
   assert.equal(result.sheetItem._dailyRecommendation, undefined);
   assert.equal(JSON.stringify(result).includes('synthetic-connection-key'), false);
   const req = f.requests[0];
-  assert.equal(req.url, 'https://mc.vsaa.cn/api/qq/recommendations/daily');
+  assert.equal(req.url, 'https://ms.xianyumusic.cn/api/qq/recommendations/daily');
   assert.equal(req.config.headers['X-User-Id'], 'synthetic-connection-key');
   const song = { id: 123, mid: 'fixtureMid', title: 'Song', singer: [{ name: 'Artist' }],
     album: { title: 'Album', mid: 'fixtureAlbum' }, interval: 180, file: { size_128mp3: 100 } };

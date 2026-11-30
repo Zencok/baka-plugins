@@ -1,6 +1,12 @@
 // {{REQUEST_HANDLER}}
 
 "use strict";
+
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
 Object.defineProperty(exports, "__esModule", { value: true });
 
 const axios_1 = require("axios");
@@ -1932,11 +1938,9 @@ async function getHotSearch() {
     .map(word => word.trim()))].slice(0, 30);
 }
 
-function getPluginSiteUrl(path, fallback) {
-  const source = String(module.exports.srcUrl || "");
-  const match = source.match(/^(https?:\/\/(?:\[[^\]]+\]|[^/?#:@]+)(?::\d+)?)\/api\/plugins\/(?:source|xheaders)\//i);
-  return match ? match[1] + path : fallback;
-}
+function getPluginSiteUrl(path) {
+    return dailyServerUrl(path, kwVariables());
+  }
 function kwVariables() {
   return typeof env !== "undefined" && typeof env.getUserVariables === "function" ? env.getUserVariables() || {} : {};
 }
@@ -2017,7 +2021,7 @@ async function loadDailyMusicSheet() {
   if (!key) throw dailyFailure("unconfigured");
   if (!/^kw_[a-f0-9]{48}$/.test(key)) throw dailyFailure("login_required");
   try {
-    const response = await axios_1.default.get(getPluginSiteUrl("/api/kw/recommendations/daily", "https://mc.vsaa.cn/api/kw/recommendations/daily"), {
+    const response = await axios_1.default.get(getPluginSiteUrl("/api/kw/recommendations/daily"), {
       headers: { "X-User-Id": key }, timeout: 60000,
     });
     const body = response.data;
@@ -2030,7 +2034,7 @@ async function loadDailyMusicSheet() {
 }
 async function getDailyRecommendations() {
   const base = { title: "每日三十首", accountName: "酷我音乐",
-    connectUrl: getPluginSiteUrl("/connect", "https://mc.vsaa.cn/connect") + "?platform=kw" };
+    connectUrl: getPluginSiteUrl("/connect") + "?platform=kw" };
   try {
     const result = await getMusicSheetInfo({ id: "kw-daily" }, 1);
     return { ...base, state: "ready", date: result.date, refreshAt: result.refreshAt, sheetItem: result.sheetItem, musicList: result.musicList };
@@ -2042,11 +2046,13 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.3.1",
+  version: "1.3.2",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
-  userVariables: [{ key: "kw_user_id", name: "酷我连接码", hint: "连接酷我账号后，将 kw_ 开头的连接码填入此处：https://mc.vsaa.cn/connect?platform=kw" }],
+  userVariables: [{ key: "kw_user_id", name: "酷我连接码", hint: "连接酷我账号后，将 kw_ 开头的连接码填入此处；登录入口为所选服务的 /connect?platform=kw" },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
+  ],
   supportedQualities: ["128k", "320k", "flac"],
   supportedVideoQualities: ["240p", "360p", "480p", "720p", "1080p"],
   hints: {

@@ -3,6 +3,12 @@
 
 "use strict";
 
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
+
 // Public BakaMusic protocols, statically migrated to the QuickJS V2 SDK.
 const manifest = {
   apiVersion: 2,
@@ -10,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.7",
+  version: "1.0.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -49,8 +55,9 @@ const manifest = {
     {
       key: "qq_user_id",
       name: "用户 ID",
-      hint: "前往 https://mc.vsaa.cn/connect 扫码连接 QQ 音乐，复制用户 ID 后填入。此 ID 由本站生成，不是 QQ 号。每日推荐无需审核。",
+      hint: "前往所选服务的 /connect 扫码连接 QQ 音乐，复制用户 ID 后填入。此 ID 由本站生成，不是 QQ 号。每日推荐无需审核。",
     },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
   ],
   hints: {
     importMusicSheet: [
@@ -1793,19 +1800,19 @@ function createOperations(sdk) {
     ].slice(0, 30);
   }
 
-  const DAILY_CONNECT_URL = "https://mc.vsaa.cn/connect";
-  const DAILY_API_URL = "https://mc.vsaa.cn/api/qq/recommendations/daily";
+  function dailyConnectUrl() { return dailyServerUrl("/connect", sdk.settings || {}); }
+  function dailyApiUrl() { return dailyServerUrl("/api/qq/recommendations/daily", sdk.settings || {}); }
 
   // User credentials are independent of the subscription's playback API key.
   async function loadDailyRecommendations() {
     const variables = true ? sdk.settings || {} : {};
     const key = String(variables.qq_user_id || "").trim();
-    if (!key) return { state: "unconfigured", connectUrl: DAILY_CONNECT_URL };
+    if (!key) return { state: "unconfigured", connectUrl: dailyConnectUrl() };
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(key))
-      return { state: "login_required", connectUrl: DAILY_CONNECT_URL };
+      return { state: "login_required", connectUrl: dailyConnectUrl() };
     let body;
     try {
-      const response = await httpGet(DAILY_API_URL, {
+      const response = await httpGet(dailyApiUrl(), {
         headers: { "X-User-Id": key },
         timeout: 40000,
       });
@@ -1813,7 +1820,7 @@ function createOperations(sdk) {
     } catch (error) {
       body = error && error.response && error.response.data;
       if (!body || typeof body !== "object")
-        return { state: "error", connectUrl: DAILY_CONNECT_URL };
+        return { state: "error", connectUrl: dailyConnectUrl() };
     }
     if (body?.code !== 0) {
       const state = [1001, 1005].includes(body?.code)
@@ -1823,17 +1830,17 @@ function createOperations(sdk) {
           : body?.code === 2002
             ? "updating"
             : "error";
-      return { state, connectUrl: DAILY_CONNECT_URL };
+      return { state, connectUrl: dailyConnectUrl() };
     }
     const data = body.data;
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-    if (data?.date !== today) return { state: "updating", connectUrl: DAILY_CONNECT_URL };
+    if (data?.date !== today) return { state: "updating", connectUrl: dailyConnectUrl() };
     if (
       !/^\d{1,20}$/.test(String(data?.tid || "")) ||
       !Number.isFinite(data.refresh_at) ||
       data.refresh_at <= Date.now()
     ) {
-      return { state: "error", connectUrl: DAILY_CONNECT_URL };
+      return { state: "error", connectUrl: dailyConnectUrl() };
     }
     const { sheetItem } = await getMusicSheetInfo({ id: String(data.tid) }, 1);
     return { state: "ready", date: data.date, refreshAt: data.refresh_at, sheetItem };
@@ -1844,7 +1851,7 @@ function createOperations(sdk) {
     return {
       title: "每日三十首",
       accountName: "QQ 音乐",
-      connectUrl: DAILY_CONNECT_URL,
+      connectUrl: dailyConnectUrl(),
       ...(await loadDailyRecommendations()),
     };
   }
