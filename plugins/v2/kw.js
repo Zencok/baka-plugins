@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.3",
+  version: "1.1.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1797,7 +1797,7 @@ function createOperations(sdk) {
     if (!id) {
       id =
         (_b = urlLike.match(
-          /https?:\/\/www\.kuwo\.cn\/playlist_detail\/(\d+)/
+          /https?:\/\/(?:www\.|m\.)kuwo\.cn\/(?:newh5app\/)?playlist_detail\/(\d+)(?=[/?#]|$)/i
         )) === null || _b === void 0
           ? void 0
           : _b[1];

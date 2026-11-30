@@ -1447,7 +1447,7 @@ async function importMusicSheet(urlLike) {
   if (!id) {
     id =
       (_b = urlLike.match(
-        /https?:\/\/www\.kuwo\.cn\/playlist_detail\/(\d+)/
+        /https?:\/\/(?:www\.|m\.)kuwo\.cn\/(?:newh5app\/)?playlist_detail\/(\d+)(?=[/?#]|$)/i
       )) === null || _b === void 0
         ? void 0
         : _b[1];
@@ -2042,7 +2042,7 @@ module.exports = {
   getHotSearch,
   platform: "酷我音乐",
   author: "BakaMusic",
-  version: "1.3.0",
+  version: "1.3.1",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",

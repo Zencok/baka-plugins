@@ -7,7 +7,7 @@ function fixture(format,respond){
  const scope={module:{exports:{}},exports:{},UPDATE_URL:'https://fixture.test/kw.js',URL,Buffer,console:{log(){},error(){}},setTimeout:fn=>fn(),require:name=>name==='axios'?axios:name==='he'?{decode}:name==='buffer'?{Buffer}:{}};
  vm.runInNewContext(fs.readFileSync(format==='v1'?'plugins/kw.js':'plugins/v2/kw.js','utf8'),scope);
  const sdk={settings:{},text:{decodeHtml:decode},bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex')},crypto:{randomBytes:n=>'ab'.repeat(n),hash:(a,v)=>crypto.createHash(a).update(Buffer.from(v,'hex')).digest('hex')},log:{error(){},debug(){},warn(){},info(){}},http:{request:async r=>({status:200,headers:{},body:JSON.stringify(await request(r.url))})}};
- return{calls,import:async()=>{if(format==='v1')return scope.module.exports.importMusicSheet(link);const h=scope.module.exports.handlers,entity=await h.links.resolve({url:link},sdk);let cursor=null,tracks=[],totals=[];do{const p=await h.collections.members({entity,cursor,limit:2},sdk);tracks.push(...p.items);totals.push(p.total);cursor=p.nextCursor;}while(cursor);return{...entity,musicList:tracks,snapshotTotals:totals}}};
+ return{calls,import:async(input=link)=>{if(format==='v1')return scope.module.exports.importMusicSheet(input);const h=scope.module.exports.handlers,entity=await h.links.resolve({url:input},sdk);let cursor=null,tracks=[],totals=[];do{const p=await h.collections.members({entity,cursor,limit:2},sdk);tracks.push(...p.items);totals.push(p.total);cursor=p.nextCursor;}while(cursor);return{...entity,musicList:tracks,snapshotTotals:totals}}};
 }
 const song=id=>({id,name:'Track',artist:'Singer',album:'Album'});
 for(const format of ['v1','v2']){
@@ -38,3 +38,9 @@ for(const format of ['v1','v2']){
   const f=fixture(format,()=>({errcode:0,pagenum:1,pn:0,info:{id:'123',total:1,musiclist:[{name:'Missing identity'}]}}));await assert.rejects(f.import(),/invalid track identity/);
  });
 }
+
+for (const format of ['v1','v2']) test(`Kuwo ${format} imports mobile newh5app playlist IDs`, async () => {
+ const f=fixture(format,u=>{assert.equal(u.searchParams.get('pid'),'3735487589');return {id:'3735487589',title:'Mobile playlist',total:1,musiclist:[song('1')]};});
+ const result=await f.import('https://m.kuwo.cn/newh5app/playlist_detail/3735487589?t=plantform&from=ar');
+ assert.equal(String(result.id),'3735487589');assert.equal(result.musicList.length,1);
+});
