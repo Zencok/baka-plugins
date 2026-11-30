@@ -1,0 +1,1 @@
+Public QQ/WY/KG/KW V1 and V2 expose environment variable daily_server for the three user-requested HTTPS service origins. Default ms.xianyumusic.cn. Connection UI and recommendation calls share selection. Preserve playback-source selection and account variables.

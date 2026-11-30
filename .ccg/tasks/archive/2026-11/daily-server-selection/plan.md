@@ -1,0 +1,1 @@
+Root owns eight public templates, existing daily tests, current version tables and documentation. Worker owns new selection regression tests. Add allowlisted daily_server variable, default ms, route connect/API together; preserve provider account variables. Run focused then full offline suite, review and commit.

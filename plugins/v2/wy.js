@@ -3,6 +3,12 @@
 
 "use strict";
 
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
+
 // Public BakaMusic protocols, statically migrated to the QuickJS V2 SDK.
 const manifest = {
   apiVersion: 2,
@@ -10,7 +16,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.7",
+  version: "1.0.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -40,8 +46,9 @@ const manifest = {
     {
       key: "wy_user_id",
       name: "网易云连接码",
-      hint: "在 https://mc.vsaa.cn/connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。",
+      hint: "在所选服务的 /connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。",
     },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
   ],
   hints: {
     importMusicSheet: [
@@ -1995,28 +2002,22 @@ function createOperations(sdk) {
     ].slice(0, 30);
   }
 
-  function getPluginSiteUrl(path, fallback) {
-    const match = String((typeof UPDATE_URL === "string" ? UPDATE_URL : "") || "").match(
-      /^(https?:\/\/(?:\[[^\]]+\]|[^/?#:@]+)(?::\d+)?)\/api\/plugins\/(?:source|xheaders)\//i,
-    );
-    return match ? match[1] + path : fallback;
+  function getPluginSiteUrl(path) {
+    return dailyServerUrl(path, wyVariables());
   }
   function wyVariables() {
     return true ? sdk.settings || {} : {};
   }
 
   async function getDailyRecommendations() {
-    const connectUrl = getPluginSiteUrl("/connect", "https://mc.vsaa.cn/connect") + "?platform=wy";
+    const connectUrl = getPluginSiteUrl("/connect") + "?platform=wy";
     const result = { title: "每日推荐", accountName: "网易云音乐", connectUrl };
     const token = String(wyVariables().wy_user_id || "").trim();
     if (!token) return { ...result, state: "unconfigured" };
     if (!/^wy_[a-f0-9]{48}$/.test(token)) return { ...result, state: "login_required" };
     try {
       const response = await httpGet(
-        getPluginSiteUrl(
-          "/api/wy/recommendations/daily",
-          "https://mc.vsaa.cn/api/wy/recommendations/daily",
-        ),
+        getPluginSiteUrl("/api/wy/recommendations/daily"),
         {
           headers: { "X-User-Id": token },
           timeout: 60000,

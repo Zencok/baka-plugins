@@ -1,6 +1,12 @@
 // {{REQUEST_HANDLER}}
 
 "use strict";
+
+function dailyServerUrl(path, variables) {
+  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
+  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
+  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+}
 Object.defineProperty(exports, "__esModule", { value: true });
 
 const axios_1 = require("axios");
@@ -1433,37 +1439,37 @@ async function getHotSearch() {
     .map(word => word.trim()))].slice(0, 30);
 }
 
-const DAILY_CONNECT_URL = "https://mc.vsaa.cn/connect";
-const DAILY_API_URL = "https://mc.vsaa.cn/api/qq/recommendations/daily";
+function dailyConnectUrl() { return dailyServerUrl("/connect", (typeof env !== "undefined" && typeof env.getUserVariables === "function" ? env.getUserVariables() || {} : {})); }
+function dailyApiUrl() { return dailyServerUrl("/api/qq/recommendations/daily", (typeof env !== "undefined" && typeof env.getUserVariables === "function" ? env.getUserVariables() || {} : {})); }
 
 // User credentials are independent of the subscription's playback API key.
 async function loadDailyRecommendations() {
   const variables = typeof env !== "undefined" && typeof env.getUserVariables === "function"
     ? env.getUserVariables() || {} : {};
   const key = String(variables.qq_user_id || "").trim();
-  if (!key) return { state: "unconfigured", connectUrl: DAILY_CONNECT_URL };
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(key)) return { state: "login_required", connectUrl: DAILY_CONNECT_URL };
+  if (!key) return { state: "unconfigured", connectUrl: dailyConnectUrl() };
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(key)) return { state: "login_required", connectUrl: dailyConnectUrl() };
   let body;
   try {
-    const response = await axios_1.default.get(DAILY_API_URL, {
+    const response = await axios_1.default.get(dailyApiUrl(), {
       headers: { "X-User-Id": key }, timeout: 40000,
     });
     body = response.data;
   } catch (error) {
     body = error && error.response && error.response.data;
-    if (!body || typeof body !== "object") return { state: "error", connectUrl: DAILY_CONNECT_URL };
+    if (!body || typeof body !== "object") return { state: "error", connectUrl: dailyConnectUrl() };
   }
   if (body?.code !== 0) {
     const state = [1001, 1005].includes(body?.code) ? "login_required"
       : body?.code === 1003 ? "blocked" : body?.code === 2002 ? "updating" : "error";
-    return { state, connectUrl: DAILY_CONNECT_URL };
+    return { state, connectUrl: dailyConnectUrl() };
   }
   const data = body.data;
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-  if (data?.date !== today) return { state: "updating", connectUrl: DAILY_CONNECT_URL };
+  if (data?.date !== today) return { state: "updating", connectUrl: dailyConnectUrl() };
   if (!/^\d{1,20}$/.test(String(data?.tid || "")) ||
       !Number.isFinite(data.refresh_at) || data.refresh_at <= Date.now()) {
-    return { state: "error", connectUrl: DAILY_CONNECT_URL };
+    return { state: "error", connectUrl: dailyConnectUrl() };
   }
   const { sheetItem } = await getMusicSheetInfo({ id: String(data.tid) }, 1);
   return { state: "ready", date: data.date, refreshAt: data.refresh_at, sheetItem };
@@ -1472,7 +1478,7 @@ async function loadDailyRecommendations() {
 // Shared discovery contract: platform rules, destinations and refresh times are plugin-owned.
 async function getDailyRecommendations() {
   return {
-    title: "每日三十首", accountName: "QQ 音乐", connectUrl: DAILY_CONNECT_URL,
+    title: "每日三十首", accountName: "QQ 音乐", connectUrl: dailyConnectUrl(),
     ...await loadDailyRecommendations(),
   };
 }
@@ -1482,14 +1488,16 @@ module.exports = {
   getHotSearch,
   platform: "QQ音乐",
   author: "BakaMusic",
-  version: "1.3.7",
+  version: "1.3.8",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
   primaryKey: ["id", "songmid"],
   userVariables: [{
     key: "qq_user_id", name: "用户 ID",
-    hint: "前往 https://mc.vsaa.cn/connect 扫码连接 QQ 音乐，复制用户 ID 后填入。此 ID 由本站生成，不是 QQ 号。每日推荐无需审核。",
-  }],
+    hint: "前往所选服务的 /connect 扫码连接 QQ 音乐，复制用户 ID 后填入。此 ID 由本站生成，不是 QQ 号。每日推荐无需审核。",
+  },
+    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
+  ],
   supportedQualities: ["128k", "320k", "flac", "flac24bit", "hires", "atmos", "atmos_plus", "master"],
   supportedVideoQualities: ["360p", "480p", "720p", "1080p", "4k"],
   hints: {

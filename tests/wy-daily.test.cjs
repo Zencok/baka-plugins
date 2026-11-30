@@ -17,7 +17,7 @@ test('WY daily configuration, detail and import use personal connection over HTT
     assert.equal(req.headers['x-api-key'], undefined);
     let body;
     if (target.pathname === '/api/wy/recommendations/daily') {
-      assert.equal(target.origin, 'https://mc.vsaa.cn');
+      assert.equal(target.origin, 'https://ms.xianyumusic.cn');
       assert.equal(req.headers['x-user-id'], token);
       if (expired) { res.writeHead(401); res.end('{}'); return; }
       body = loginCode ? {code:1005} : { code: 0, data: {
@@ -55,7 +55,7 @@ test('WY daily configuration, detail and import use personal connection over HTT
   vm.runInContext(source,context);
   vm.runInContext('eapiEncrypt = (path, body) => ({params:JSON.stringify(body)})',context);
   const plugin=module.exports;
-  assert.equal(plugin.version,'1.2.2');
+  assert.equal(plugin.version,'1.2.3');
   assert.equal(plugin.userVariables[0].key,'wy_user_id');
   assert.equal(Array.from(plugin.supportedQualities).join(','),'128k,320k,flac,hires,atmos,master');
   assert.equal((await plugin.getDailyRecommendations()).state,'unconfigured');

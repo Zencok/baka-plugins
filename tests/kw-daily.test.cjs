@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../plugins/kw.js'), 'utf8');
 const key = 'kw_' + 'a'.repeat(48);
-const site = 'https://music.example.test';
+const site = 'https://ms.xianyumusic.cn';
 const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const direct = 'https://wapi.kuwo.cn/openapi/v1/recommend/daily/main?num=50&loginUid=123456&loginSid=987654&appuid=1234';
 const native = () => ({ child: [{ type: 'music_list', title: 'Daily', baseImg: 'http://img4.kuwo.cn/daily.jpg?trace=private-tracking', child: [

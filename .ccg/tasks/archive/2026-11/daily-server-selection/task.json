@@ -1,0 +1,10 @@
+{
+  "id": "daily-server-selection",
+  "title": "Selectable public daily recommendation service",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "currentPhase": "completed",
+  "nextAction": "Archived after validation",
+  "branch": "main"
+}
