@@ -139,7 +139,7 @@ test('distribution serves suffixless and js routes with manifest-derived subscri
   const sub = await subscription.handler({ httpMethod: 'GET', queryStringParameters: selected });
   assert.equal(sub.statusCode, 200, sub.body);
   const entries = JSON.parse(sub.body).plugins;
-  assert.equal(entries.length, 7);
+  assert.equal(entries.length, 8);
   for (const entry of entries) {
     const platform = entry.id.split('.').at(-1);
     for (const suffix of ['', '.js']) {
@@ -173,7 +173,7 @@ test('every configured V2 source emits loadable SDK-only providers and correct q
       vm.runInNewContext(served.body, scope, { timeout: 1000 });
       const manifest = scope.module.exports.manifest;
       assert.equal(manifest.sourceId, platform + '.v1');
-      assert.equal(manifest.version, platform === 'kg' ? '1.0.9' : platform === 'kw' ? '1.1.3' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.7' : '1.0.5');
+      assert.equal(manifest.version, platform === 'soda' ? '1.0.9' : platform === 'kg' ? '1.0.9' : platform === 'kw' ? '1.1.3' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.0.7' : platform === 'am' ? '1.0.3' : platform === 'qq' ? '1.0.7' : '1.0.5');
       if (config.plugins[platform + '.js']) assert.deepEqual(Array.from(manifest.supportedQualities), config.plugins[platform + '.js']);
       assert.doesNotMatch(served.body, /axios(?:_1)?\s*[.(]|crypto-js|require\(/);
     }

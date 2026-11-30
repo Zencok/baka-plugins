@@ -189,7 +189,7 @@ test('ikun uses explicit client quality lists and keeps V1/V2 subscription URLs 
     assert.equal(response.statusCode, 200);
     for (const entry of JSON.parse(response.body).plugins) {
       const url = new URL(entry.url);
-      if (['bilibili.js', 'mg.js'].some(file => url.pathname.endsWith('/' + file))) assert.equal(url.search, '');
+      if (['bilibili.js', 'mg.js', 'soda.js'].some(file => url.pathname.endsWith('/' + file))) assert.equal(url.search, '');
       else {
         assert.equal(url.searchParams.get('source'), 'ikun');
         assert.equal(url.searchParams.get('key'), key);

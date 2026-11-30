@@ -1,0 +1,12 @@
+{
+  "currentPhase": "completed",
+  "id": "restore-soda-pc",
+  "branch": "main",
+  "domain": "plugins",
+  "title": "Restore Soda V2 with PC-only playback",
+  "createdAt": "2026-11-30T07:13:04.7300971Z",
+  "risk": "high",
+  "nextAction": "Archived; ready for client playback verification",
+  "complexity": "L",
+  "status": "completed"
+}

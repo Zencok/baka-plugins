@@ -1,6 +1,6 @@
 # 🎵 BakaMusic 插件订阅
 
-为 BakaMusic 添加 Apple Music、网易云、QQ、酷狗、酷我、咪咕和 Bilibili 插件，搜索歌曲、导入歌单，享受多平台音乐体验。
+为 BakaMusic 添加 Apple Music、网易云、QQ、酷狗、酷我、咪咕、Bilibili 和汽水音乐插件，搜索歌曲、导入歌单，享受多平台音乐体验。
 
 **[打开订阅页面 →](https://music.cwo.cc.cd/)**
 
@@ -43,6 +43,7 @@ https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
 | 酷我音乐 | `1.3.0` | `1.1.3` | 需选择来源；支持歌曲推荐 |
 | 咪咕音乐 | `1.3.8` | `1.0.7` | 免密，使用官方链路 |
 | Bilibili | `2.1.5` | `1.0.5` | 免密；部分内容需要登录 |
+| 汽水音乐 | — | `1.0.9` | 仅 V2；使用 PC 播放链路 |
 
 热搜、MV、个人推荐等功能以所用客户端的支持情况为准，歌曲、音质和视频画质以平台实际提供的内容为准。
 
@@ -118,6 +119,7 @@ https://music.cwo.cc.cd/api/v2/subscription?source=oi&key=YOUR_OI_SALT
 |---|---|
 | 咪咕音乐 | https://music.cwo.cc.cd/v2/plugins/mg.js |
 | Bilibili | https://music.cwo.cc.cd/v2/plugins/bilibili.js |
+| 汽水音乐（仅 V2） | https://music.cwo.cc.cd/v2/plugins/soda.js |
 
 其他平台需指定音源，例如网易云：
 
@@ -166,6 +168,8 @@ https://music.cwo.cc.cd/v2/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 npm ci
 npm start
 ```
+
+汽水音乐可在插件环境变量中设置 `key` 和 `sessionid`，覆盖默认配置；`sessionid` 使用 PC 登录会话。自行部署时也可通过服务环境变量 `SODA_KEY`、`SODA_SESSIONID` 设置默认值，插件内配置优先。请勿将自己的会话填入公开文档或分享链接。
 
 打开 `http://localhost:3000`，无需构建。可通过 `PORT` 修改端口，通过 `BASE_URL` 设置订阅与更新链接使用的服务地址。
 
