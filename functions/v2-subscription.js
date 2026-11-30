@@ -1,7 +1,6 @@
 /** Public V2 subscription: package metadata comes from the V2 template itself. */
 const vm = require('node:vm');
-const { FREE_PLUGINS } = require('./source-config');
-const { PLATFORMS, selectedSource, pluginUrl, readTemplate } = require('./v2-plugin');
+const { PLATFORMS, V2_FREE_PLUGINS, selectedSource, pluginUrl, readTemplate } = require('./v2-plugin');
 function manifestOf(source, platform) {
   if (source.split(/\r?\n/, 1)[0] !== '// @baka-provider 2') throw new Error('Exact V2 source marker required');
   const context = { module: { exports: {} }, UPDATE_URL: '' };
@@ -22,7 +21,7 @@ exports.handler = async event => {
   const plugins = [];
   try {
     for (const platform of PLATFORMS) {
-      if (!FREE_PLUGINS.includes(platform + '.js') && !Object.hasOwn(selected.config.plugins, platform + '.js')) continue;
+      if (!V2_FREE_PLUGINS.includes(platform + '.js') && !Object.hasOwn(selected.config.plugins, platform + '.js')) continue;
       const manifest = manifestOf(readTemplate(platform), platform);
       plugins.push({ id: manifest.id, name: manifest.name, author: manifest.author, version: manifest.version, url: pluginUrl(platform, selected) });
     }

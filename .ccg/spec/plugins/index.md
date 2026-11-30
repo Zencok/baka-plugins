@@ -106,3 +106,10 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 - Native fixture HTTP/QuickJS and real original endpoint probes establish provider behavior, while screenshots/device UI remain separate evidence. Bilibili anonymous upload searches can be intermittently risk-controlled; preserve that error.
 
 - NetEase artist images from the original music.126.net CDN use param=500y500 consistently in artist search, song singer references and detail hydration. Preserve host/path/unrelated query/hash data and replace existing param; do not append CDN transforms to other hosts. Real artist3684 original PNG was12,132,197bytes versus285,041bytes thumbnail (2026-11-29).
+
+## Independent V2 providers and PC audio
+
+- Register V2-only source-independent providers in `V2_FREE_PLUGINS`; keep the V1 free-plugin list and shared source mappings unchanged. Subscription metadata and source-free update links must use the same V2 list.
+- Soda audio resolves exclusively through signed PC `track_v2`. Reject preview/malformed/error responses without switching to Android media, SEO audio or UGC video. Separate comments signing and video operations keep their own contracts.
+- Client `key`/`sessionid` override deployment defaults, which override built-in defaults. Keep PC cookies on PC requests and signing keys on the signer; neither belongs in update URLs or logs. Invalid explicit overrides must not silently switch accounts.
+- QuickJS provider fixtures must run without browser globals or timers. Keep retries bounded without introducing unsupported `setTimeout`.

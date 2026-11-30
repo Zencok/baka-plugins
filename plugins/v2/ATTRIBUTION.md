@@ -15,3 +15,5 @@ in `聆澜-AppleMusic-0.1.1.js`, supplied by the user. The reference manifest cr
 The Baka adaptation preserves that credit separately from its public display
 author. The reference's Ceru runtime, images, Temari WASM and ALAC decoder WASM
 are not copied into the distributed provider.
+
+The Soda V2 provider retains the upstream credit `JanYun & Toskysun`.

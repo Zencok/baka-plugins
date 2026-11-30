@@ -1,19 +1,21 @@
 # Public QuickJS V2 providers
 
-These seven templates are adapted from this repository's public V1 providers at
-`20bfcc9`. LyraMesh's internal QQ playlist, Kugou and other upstream APIs are a
-separate implementation and must not be copied into this family.
-
-Packages initially started at `1.0.0`; current releases are Kuwo `1.0.9`,
-Kugou `1.0.7`, NetEase `1.0.6`, QQ `1.0.6`, Apple Music `1.0.3`,
-Migu `1.0.6` and Bilibili `1.0.3`. This family preserves public-baseline dispatch, chart
-groups, import selection and media quality policy; Kuwo also retains its earlier
-search, album and artist catalog HTTPS fixes. Stable package IDs are:
-`cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`,
-`cc.baka.kg`, `cc.baka.kw`, `cc.baka.mg`, `cc.baka.bilibili`. Their source protocol
+These eight templates implement the public V2 catalog, collection, discovery,
+media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.3`,
+Kugou `1.0.9`, NetEase `1.0.7`, QQ `1.0.7`, Apple Music `1.0.3`,
+Migu `1.0.7`, Bilibili `1.0.5` and Soda `1.0.9`. Stable package IDs are:
+`cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`, `cc.baka.kg`, `cc.baka.kw`,
+`cc.baka.mg`, `cc.baka.bilibili` and `cc.baka.soda`. Their source protocol
 IDs are `{platform}.v1`; that suffix versions the catalog protocol, not the plugin
 API. The manifest API version is 2. The public display author is `BakaMusic`;
-upstream credits remain in [ATTRIBUTION.md](ATTRIBUTION.md). Settings are preserved.
+upstream credits remain in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+Soda is V2-only and source-independent. Its audio uses the PC playback path.
+Plugin variables `key` and `sessionid` override deployment defaults `SODA_KEY`
+and `SODA_SESSIONID`, which override the built-in defaults. Blank plugin values
+use the default; invalid explicit values fail rather than selecting another
+account. Keep credentials out of update URLs and logs. Retain the native signing
+and byte SDK for request and playback-key handling.
 
 ## Distribution and authoring
 
