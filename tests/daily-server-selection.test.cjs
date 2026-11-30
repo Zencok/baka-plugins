@@ -56,9 +56,16 @@ for (const format of ['', 'v2']) {
     const token = id === 'qq' ? 'daily_test_user' : id + '_' + 'a'.repeat(48);
     const configurations = [
       [undefined, defaultOrigin],
-      ...origins.flatMap(origin => [[origin, origin], [origin + '/', origin]]),
+      ...origins.flatMap(origin => {
+        const host = new URL(origin).hostname;
+        return [[host, origin], [host + '/', origin], ['  ' + host.toUpperCase() + '  ', origin],
+          [origin, origin], [origin + '/', origin]];
+      }),
       ...[
         '', 'https://attacker.example', 'http://ms.xianyumusic.cn',
+        'attacker.example', 'ms.xianyumusic.cn.attacker.example',
+        'ms.xianyumusic.cn@attacker.example', 'ms.xianyumusic.cn:8443',
+        'ms.xianyumusic.cn/private', 'ms.xianyumusic.cn?next=evil',
         'https://ms.xianyumusic.cn.attacker.example',
         'https://ms.xianyumusic.cn@attacker.example',
         'https://ms.xianyumusic.cn/private', 'https://ms.xianyumusic.cn?next=evil',

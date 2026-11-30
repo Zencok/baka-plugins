@@ -158,7 +158,7 @@ https://music.cwo.cc.cd/v2/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 
 ### 每日推荐服务
 
-QQ、网易云、酷狗和酷我的每日推荐可在插件环境变量中设置 `daily_server`，选择 `https://ms.xianyumusic.cn`（默认）、`https://mc.vsaa.cn` 或 `https://qm.xww.ccwu.cc`。请在所选服务的 `/connect` 页面连接对应账号，并填写该平台的连接码；连接与获取推荐须选择同一服务。此设置不影响播放音源选择。
+QQ、网易云、酷狗和酷我的每日推荐可在插件环境变量中设置 `daily_server`，直接填写域名 `ms.xianyumusic.cn`（默认）、`mc.vsaa.cn` 或 `qm.xww.ccwu.cc`，无需填写 `https://`；已有 HTTPS 地址写法仍可使用。请在所选服务的 `/connect` 页面连接对应账号，并填写该平台的连接码；连接与获取推荐须选择同一服务。此设置不影响播放音源选择。
 
 > 请妥善保管卡密、连接码和 Cookie，勿公开分享含凭据的订阅链接或插件文件。
 

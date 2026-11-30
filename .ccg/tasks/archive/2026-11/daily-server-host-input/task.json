@@ -1,0 +1,10 @@
+{
+  "id": "daily-server-host-input",
+  "title": "Use bare host names for daily service setting",
+  "complexity": "L",
+  "risk": "low",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "Archived",
+  "branch": "main"
+}
