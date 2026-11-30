@@ -10,7 +10,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -35,6 +35,7 @@ const manifest = {
     "comments.list",
     "links.resolve",
     "links.share",
+    "recognition.identify",
   ],
   userVariables: [
     {
@@ -388,6 +389,70 @@ function createOperations(sdk) {
   function kgVariables() {
     return true ? sdk.settings || {} : {};
   }
+
+  function recognizeError(message, code = "temporary_unavailable") {
+    return Object.assign(new Error(message), { code });
+  }
+  function recognizeString(...values) {
+    for (const value of values) {
+      if ((typeof value === "string" || typeof value === "number") && String(value).trim())
+        return String(value).trim();
+    }
+    return "";
+  }
+  function recognizeHash(...values) {
+    return values.find((value) => typeof value === "string" &&
+      /^[a-f\d]{32}$/i.test(value) && !/^0{32}$/.test(value));
+  }
+  function recognizeItem(raw) {
+    const baseHash = recognizeHash(raw.hash, raw.hash_128, raw.FileHash);
+    const highHash = recognizeHash(raw.hash_320, raw["320hash"]);
+    const losslessHash = recognizeHash(raw.hash_flac, raw.sqhash);
+    const hiresHash = recognizeHash(raw.hash_high, raw.ResFileHash);
+    const id = baseHash || highHash || losslessHash || hiresHash;
+    if (!id) return null;
+    const album = Array.isArray(raw.album) ? raw.album[0] : null;
+    const authors = Array.isArray(raw.authors) ? raw.authors.filter((value) =>
+      value && typeof value === "object" && !Array.isArray(value)) : [];
+    const singerList = authors.map((value) => ({
+      id: value.author_id,
+      name: recognizeString(value.author_name),
+    })).filter((value) => value.name);
+    const milliseconds = raw.timelength ?? raw.timelength_128;
+    const duration = Number(milliseconds ?? raw.duration);
+    const dist = raw.dist == null || raw.dist === "" ? NaN : Number(raw.dist);
+    const qualities = {};
+    for (const [quality, hash] of [["128k", baseHash], ["320k", highHash],
+      ["flac", losslessHash], ["hires", hiresHash]]) {
+      if (hash) qualities[quality] = { hash };
+    }
+    const artwork = recognizeString(raw.union_cover, album?.sizable_cover,
+      raw.album_sizable_cover, raw.cover).replace(/^\/\//, "https://")
+      .replace(/^http:\/\//i, "https://").replace(/\{size\}/g, "400")
+      .replace("c1.kgimg.com", "imge.kugou.com");
+    return {
+      id,
+      type: "music",
+      hash: id,
+      title: recognizeString(raw.songname, raw.filename, raw.name),
+      artist: recognizeString(raw.singername, raw.author_name, raw.singer,
+        singerList.map((value) => value.name).join(", ")),
+      singerList,
+      album: recognizeString(album?.albumname, raw.album_name, raw.albumname) || undefined,
+      album_id: album?.album_id ?? album?.albumid ?? raw.album_id ?? raw.albumid,
+      album_audio_id: raw.album_audio_id ?? raw.mixsongid,
+      audio_id: raw.audio_id,
+      artwork: /^https?:\/\//i.test(artwork) ? artwork : undefined,
+      duration: Number.isFinite(duration) && duration > 0
+        ? duration / (milliseconds != null ? 1000 : 1) : undefined,
+      "320hash": highHash,
+      sqhash: losslessHash,
+      ResFileHash: hiresHash,
+      qualities,
+      confidence: Number.isFinite(dist) ? Math.max(0, Math.min(1, 1 - dist)) : undefined,
+    };
+  }
+  async function identify() { throw Object.assign(new Error("Recognition unavailable in this revision"), {code:"not_supported"}); }
 
   // Shared cover and artist identity normalization.
   function kgImage(...values) {
@@ -1617,7 +1682,8 @@ function createOperations(sdk) {
 
   async function getMusicInfo(musicBase) {
     if (musicBase.kg_daily) return { ...musicBase, platform: "酷狗音乐" };
-    if (musicBase.artwork && musicBase.qualities && Object.keys(musicBase.qualities).length > 0) {
+    if (musicBase.artwork && musicBase.qualities && Object.keys(musicBase.qualities).length > 0 &&
+      Object.values(musicBase.qualities).every((quality) => quality && quality.size)) {
       return {
         id: musicBase.id,
         hash: musicBase.hash || musicBase.id,
@@ -3107,6 +3173,7 @@ function createOperations(sdk) {
     comments: getMusicComments,
     importSheet: importCollection,
     share: getMusicDetailPageUrl,
+    identify,
   };
 }
 
@@ -3159,6 +3226,7 @@ const handlers = {
     resolve: async ({ url }, sdk) => operations(sdk).importSheet(url),
     share: async ({ entity }, sdk) => operations(sdk).share(entity),
   },
+  recognition: { identify: async ({ payload }, sdk) => operations(sdk).identify(payload) },
 };
 // Bind every public page cursor to its catalog/account request. Only digests and
 // bounded paging state cross the boundary; credentials and entity metadata do not.
