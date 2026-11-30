@@ -1,0 +1,1 @@
+Normalize daily_server as a bare host while retaining HTTPS URL compatibility; validate three exact hosts and always build HTTPS URLs. Update eight public templates and existing settings guidance in place. Extend selection matrix and run native-enabled regression suite. Independent review before commit.

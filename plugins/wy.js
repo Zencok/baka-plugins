@@ -3,9 +3,9 @@
 "use strict";
 
 function dailyServerUrl(path, variables) {
-  const selected = String(variables.daily_server || "").trim().replace(/\/+$/, "");
-  const allowed = ["https://ms.xianyumusic.cn", "https://mc.vsaa.cn", "https://qm.xww.ccwu.cc"];
-  return (allowed.includes(selected) ? selected : allowed[0]) + path;
+  const selected = String(variables.daily_server || "").trim().replace(/^https:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  const allowed = ["ms.xianyumusic.cn", "mc.vsaa.cn", "qm.xww.ccwu.cc"];
+  return "https://" + (allowed.includes(selected) ? selected : allowed[0]) + path;
 }
 Object.defineProperty(exports, "__esModule", { value: true });
 
@@ -1666,7 +1666,7 @@ async function getDailyRecommendations() {
 module.exports = {
   getDailyRecommendations,
   userVariables: [{ key: "wy_user_id", name: "网易云连接码", hint: "在所选服务的 /connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。" },
-    { key: "daily_server", name: "每日推荐服务地址", hint: "默认 https://ms.xianyumusic.cn；可选 https://mc.vsaa.cn 或 https://qm.xww.ccwu.cc。连接账号与获取推荐须使用同一服务。" },
+    { key: "daily_server", name: "每日推荐服务域名", hint: "直接填写域名：ms.xianyumusic.cn（默认）、mc.vsaa.cn 或 qm.xww.ccwu.cc，无需 https://。连接账号与获取推荐须使用同一服务。" },
   ],
   getHotSearch,
   platform: "网易云音乐",

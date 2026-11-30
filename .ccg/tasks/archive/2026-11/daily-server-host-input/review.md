@@ -1,0 +1,1 @@
+Independent local review found no blockers or warnings. All eight helpers accept bare hosts and compatible HTTPS URLs, case and trailing slashes; exact host allowlisting still forces HTTPS. Selection regression24 passed. Native-enabled full suite results are in ignored cache. No external Claude or remote/device validation.
