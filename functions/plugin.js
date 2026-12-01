@@ -505,8 +505,7 @@ exports.handler = async (event, context) => {
     }
 
     // ── 构建更新 URL ──
-    const baseUrl = process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd';
-    let updateUrl = `${baseUrl}/plugins/${pluginName}?source=${source}`;
+    let updateUrl = `${event.baseUrl}/plugins/${pluginName}?source=${source}`;
     if (sourceConfig.requiresKey && effectiveKey) {
       updateUrl += `&key=${encodeURIComponent(effectiveKey)}`;
     }
