@@ -131,6 +131,8 @@ exports.handler = async (event, context) => {
       };
     }
 
+    const baseUrl = (event.baseUrl || process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd').replace(/\/+$/, '');
+
     // ── 扫描并过滤插件 ──
     const allPlugins = scanPlugins();
     const pluginsList = [];
@@ -142,7 +144,7 @@ exports.handler = async (event, context) => {
         continue;
       }
 
-      let url = `${event.baseUrl}/plugins/${plugin.file}`;
+      let url = `${baseUrl}/plugins/${plugin.file}`;
 
       if (!plugin.isFree) {
         // 音源相关插件: 始终带 source

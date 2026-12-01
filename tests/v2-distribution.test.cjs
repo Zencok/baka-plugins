@@ -7,6 +7,56 @@ const { SOURCE_CONFIG } = require('../functions/source-config');
 const plugin = require('../functions/v2-plugin');
 const subscription = require('../functions/v2-subscription');
 
+test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async () => {
+  const v1Plugin = require('../functions/plugin');
+  const v1Subscription = require('../functions/subscription');
+  const previous = { BASE_URL: process.env.BASE_URL, URL: process.env.URL };
+  const query = { source: 'ikun', key: 'sample&key' };
+  try {
+    for (const [baseUrl, configured, deployment, expected] of [
+      ['https://request.example/prefix///', 'https://configured.example', 'https://deployment.example', 'https://request.example/prefix'],
+      [undefined, 'https://configured.example/', 'https://deployment.example', 'https://configured.example'],
+      [undefined, undefined, 'https://deployment.example/', 'https://deployment.example'],
+      [undefined, undefined, undefined, 'https://music.cwo.cc.cd'],
+      ['', '', 'https://deployment.example', 'https://deployment.example'],
+      [null, 'https://configured.example', undefined, 'https://configured.example'],
+    ]) {
+      for (const [name, value] of Object.entries({ BASE_URL: configured, URL: deployment })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      const event = { httpMethod: 'GET', headers: {}, queryStringParameters: query };
+      if (baseUrl !== undefined) event.baseUrl = baseUrl;
+      for (const [sub, provider, prefix] of [
+        [v1Subscription, v1Plugin, '/plugins/'],
+        [subscription, plugin, '/v2/plugins/'],
+      ]) {
+        const response = await sub.handler(event);
+        assert.equal(response.statusCode, 200, response.body);
+        const entries = JSON.parse(response.body).plugins;
+        const paidUrl = expected + prefix + 'wy.js?source=ikun&key=sample%26key';
+        assert.ok(entries.some(entry => entry.url === paidUrl), paidUrl);
+        assert.ok(entries.some(entry => entry.url === expected + prefix + 'bilibili.js'));
+        const served = await provider.handler({ ...event, queryStringParameters: { ...query, plugin: 'wy.js' } });
+        assert.equal(served.statusCode, 200);
+        const updateUrl = served.body.match(/const UPDATE_URL = ("[^\n]*");/);
+        assert.ok(updateUrl);
+        assert.equal(JSON.parse(updateUrl[1]), paidUrl);
+        if (provider === plugin) {
+          const free = await provider.handler({ ...event, queryStringParameters: { ...query, plugin: 'bilibili' } });
+          assert.equal(free.statusCode, 200);
+          assert.equal(JSON.parse(free.body.match(/const UPDATE_URL = ("[^\n]*");/)[1]), expected + prefix + 'bilibili.js');
+        }
+      }
+    }
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
 test('Netlify routes force dynamic V2 responses and package runtime-read dependencies', () => {
   const fs = require('node:fs');
   const path = require('node:path');
@@ -121,9 +171,9 @@ test('V2 source/key validation never applies V1 json suffix rewriting', async ()
   assert.throws(() => plugin.selectedSource({ source: 'ikun' }), /key required/);
   assert.throws(() => plugin.selectedSource({ source: 'oi', key: 'bad' }), /OI key/);
   const selected = plugin.selectedSource({ source: 'ikun', key: 'a&b/.json' });
-  const url = new URL(plugin.pluginUrl('qq', selected));
+  const url = new URL(plugin.pluginUrl({}, 'qq', selected));
   assert.equal(url.searchParams.get('key'), 'a&b/.json');
-  assert.equal(new URL(plugin.pluginUrl('bilibili', selected)).search, '');
+  assert.equal(new URL(plugin.pluginUrl({}, 'bilibili', selected)).search, '');
   for (const raw of ['../qq', 'qq.js.js', 'toString', 'qq.json']) {
     assert.equal((await plugin.handler({ httpMethod: 'GET', queryStringParameters: { plugin: raw, key: 'test' } })).statusCode, 400);
   }
