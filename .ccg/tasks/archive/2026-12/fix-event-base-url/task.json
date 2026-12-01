@@ -1,0 +1,12 @@
+{
+  "id": "fix-event-base-url",
+  "title": "Fix missing event.baseUrl in distribution handlers",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "backend",
+  "currentPhase": "completed",
+  "nextAction": "Push tested fix and task archive",
+  "createdAt": "2026-12-01T05:42:38.3648494Z",
+  "branch": "main"
+}
