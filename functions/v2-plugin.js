@@ -22,7 +22,7 @@ function selectedSource(query = {}) {
   return { source, config, key };
 }
 function pluginUrl(event, platform, selected) {
-  const base = event.baseUrl.replace(/\/$/, '');
+  const base = (event.baseUrl || process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd').replace(/\/+$/, '');
   let url = base + '/v2/plugins/' + platform + '.js';
   if (!V2_FREE_PLUGINS.includes(platform + '.js')) {
     url += '?source=' + encodeURIComponent(selected.source);
