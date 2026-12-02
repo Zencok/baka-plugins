@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../plugins/wy.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../v1/plugins/wy.js'), 'utf8');
 const share = '分享歌单: 交坠喜欢的音乐 交坠 https://music.163.com/m/playlist?id=5021087445&creatorId=3334311918';
 
 function fixture(count, failBatch = 0) {

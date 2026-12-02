@@ -1,14 +1,12 @@
 # Apple Music 插件协议
 
-状态（2026-11-29）：ikun 的 V1/V2 媒体取流统一使用坤音 `/app/getUrl` 协议；聆澜新增 V2 适配，已通过实际接口及真实 QuickJS 验证。
+当前维护 V2；V1 已归档。ikun 的媒体取流使用坤音 `/app/getUrl` 协议；聆澜仅提供 V2 适配。
 客户端已实现 `apple-hls` v1 原生 AAC/ALAC 流式播放及合成主机测试；真实媒体解密及设备播放按下文验证记录区分。
 
 ## 分发与职责
 
-`plugins/am.js` 是通用 Apple Music 插件；platform/description 不包含音源方品牌。
-`functions/source-config.js` 决定音源是否提供该插件以及音质覆盖；
-`functions/plugin.js` 注入 API_URL、API_KEY、UPDATE_URL、requestMusicUrl 和 requestAppleMusicApi。
-更换音源时新增对应的注入适配与测试，不把新的供应商判断塞进插件。
+`plugins/am.js` 是当前维护的 V2 Apple Music 插件，V1 模板保留在 `v1/plugins/am.js`。
+订阅时选择音源并填写对应 Key；可用音质以插件声明、歌曲和音源权限为准。
 
 当前 ikun 适配使用 `https://c.wwwweb.top`：
 
@@ -29,9 +27,9 @@ ikun 的 Apple Music 仅支持客户端 `320k`、`flac`、`hires`，不透传取
 同一 ikun 适配的其他平台映射为 wy→wyy、tx/qq→qq、kg→kugou、kw→kuwo。仅网易云（wy→wyy）的客户端 `atmos` 请求上游 `atmos_plus`，
 客户端 `atmos_plus` 请求上游 `atmos`，响应反向转换为客户端词汇；QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传非空 `ekey`。
 
-V1 订阅地址：`/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json`。
-V1 独立插件：`/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`。
-V2 使用 `/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD` 和 `/v2/plugins/am?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数仍为 `key`。
+V2 使用 HTTPS 分发，订阅地址为 `/api/subscription?source=ikun&key=YOUR_KUNYIN_CARD`，独立插件为 `/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数为 `key`。
+V1 已归档，订阅地址为 `/v1/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json`，独立插件为 `/v1/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`。
+原有 `/api/v2/subscription`、`/api/v2/subscription.json` 和 `/v2/plugins/` 地址继续作为 V2 别名。
 聆澜仅 V2 开放 AM，协议见下节；其他未适配音源不开放 AM。
 不要提交真实 Key 或含真实 Key 的插件产物；订阅下载链接本身包含凭据，应按私有配置处理。
 
@@ -44,15 +42,15 @@ V2 使用 `/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD` 和 `/v2/plugi
 
 ## 聆澜 V2
 
-Apple Music V2 `1.0.3` 的官方直连逻辑位于 `plugins/v2/am.js` 模板；
+Apple Music V2 的官方直连逻辑位于 `plugins/am.js` 模板；
 `functions/linglan-apple-source.js` 仅在分发时注入聆澜专用请求与配置。
 共享配置的 `v2Plugins` 仅在 V2 选择器合并；V1 聆澜仍不发布 AM，下载返回 404。
 插件 ID `cc.baka.am`、sourceId `am.v1` 和显示作者 `BakaMusic` 保持不变。
 参考为用户提供的 `聆澜-AppleMusic-0.1.1.js`；内部清单版本实际为 `0.2.0`，作者聆澜、许可证 MIT。
-业务来源与摘要见 `plugins/v2/ATTRIBUTION.md`；不分发 Ceru 执行器、图像或 WASM。
+来源与许可证声明见 `plugins/ATTRIBUTION.md`。
 
-订阅：`/api/v2/subscription?source=linglan&key=YOUR_KEY`。
-独立插件：`/v2/plugins/am?source=linglan&key=YOUR_KEY`。
+订阅：`/api/subscription?source=linglan&key=YOUR_KEY`。
+独立插件：`/plugins/am.js?source=linglan&key=YOUR_KEY`。
 五档标识 `128k`、`320k`、`flac`、`flac24bit`、`hires` 按原值请求，返回有效的实际音质时以响应为准。
 档位名称不证明实际码率、位深或某首歌可用；AAC/ALAC 仍由原生初始化段识别。
 

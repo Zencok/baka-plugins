@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const root = fs.existsSync(path.join(__dirname,'kg.js')) ? __dirname : path.join(__dirname,'../plugins');
+const root = fs.existsSync(path.join(__dirname,'kg.js')) ? __dirname : path.join(__dirname,'../v1/plugins');
 const source = fs.readFileSync(path.join(root,'kg.js'),'utf8');
 function fixture(reply) {
   const calls=[];

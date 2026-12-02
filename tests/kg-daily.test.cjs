@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../plugins/kg.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../v1/plugins/kg.js'), 'utf8');
 const first = 'A'.repeat(32), second = 'B'.repeat(32), flac = 'C'.repeat(32);
 const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 function fixture({metadata = true, failure = false, songs, native = false, mismatch = false} = {}) {

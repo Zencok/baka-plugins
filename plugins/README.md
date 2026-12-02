@@ -32,10 +32,11 @@ throw errors.
 
 ## Distribution and authoring
 
-Use `/api/v2/subscription` and `/v2/plugins/qq` (the `.json`/`.js` route aliases
-also work). Responses, not filenames or MIME types, identify imports. Source and
+Use `/api/subscription` and `/plugins/qq` (the `.json`/`.js` route aliases
+also work). Existing `/api/v2/subscription` and `/v2/plugins/qq` links remain compatible.
+Public download and update URLs use HTTPS. Responses, not filenames or MIME types, identify imports. Source and
 key parameters are encoded without adding or stripping suffixes. V1 templates
-and routes remain independent and retain their original versions.
+and routes are archived under `v1/` and retain their original versions.
 
 Distributed files export `manifest` and grouped `handlers`. They use QuickJS
 JavaScript plus the HTTP, byte, text, crypto, storage and logging SDK; no npm,
@@ -56,7 +57,7 @@ Review and manually port upstream protocol changes, preserving V2 handlers and t
 Set `BAKA_PRETTIER_MODULE` to the installed Prettier module when regenerating:
 
 ```sh
-BAKA_V2_DRAFT_DIR=/tmp/baka-v2-drafts node plugins/v2/build.cjs
+BAKA_V2_DRAFT_DIR=/tmp/baka-v2-drafts node plugins/build.cjs
 node --test tests/v2-providers.test.cjs tests/v2-distribution.test.cjs
 ```
 
@@ -100,8 +101,8 @@ playback support do not gain an AM subscription entry.
 ## Linglan Apple Music (V2 only)
 
 Linglan adds `cc.baka.am` to V2 subscriptions only. Use
-`/api/v2/subscription?source=linglan&key=YOUR_KEY` or
-`/v2/plugins/am?source=linglan&key=YOUR_KEY`. V1 Linglan remains unchanged.
+`/api/subscription?source=linglan&key=YOUR_KEY` or
+`/plugins/am?source=linglan&key=YOUR_KEY`. V1 Linglan remains unchanged.
 The five quality identifiers are `128k`, `320k`, `flac`, `flac24bit` and `hires`;
 they pass through without a wire mapping. A returned quality takes precedence
 over the requested quality.

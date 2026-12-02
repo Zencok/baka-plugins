@@ -44,7 +44,7 @@ test('observed public image shapes survive the real native QuickJS HTTP SDK', { 
       const file = path.join(directory, platform + '.js');
       const input = path.join(directory, 'request.json');
       const output = path.join(directory, 'result.json');
-      const source = fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8')
+      const source = fs.readFileSync(path.join(__dirname, '../plugins', platform + '.js'), 'utf8')
         .replace(/https:\/\/(?:gateway\.kugou\.com|u\.y\.qq\.com|ncomment\.kuwo\.cn|api\.bilibili\.com)/g,
           `http://127.0.0.1:${server.address().port}`);
       fs.writeFileSync(file, source);
@@ -168,7 +168,7 @@ const requestOf = (url, options = {}, data) => {
   return { url: parsed.toString(), body: data == null ? undefined : typeof data === 'string' ? data : JSON.stringify(data) };
 };
 function load(provider, version, respond) {
-  let source = fs.readFileSync(path.join(__dirname, '../plugins', version === 2 ? 'v2' : '', provider + '.js'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, version === 2 ? '../plugins' : '../v1/plugins', provider + '.js'), 'utf8');
   const overrides = {
     getParamsAndEnc: value => ({ params: value }),
     getMusicInfoForComment: async () => 123,
@@ -323,9 +323,9 @@ for (const provider of providers) test(`${provider} V2: comment cursor binds can
 
 test('Apple Music still does not advertise a comment capability or legacy method', () => {
   const scope = { module: { exports: {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/v2/am.js'), 'utf8'), scope);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8'), scope);
   assert.equal(scope.module.exports.manifest.capabilities.includes('comments.list'), false);
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8'), /getMusicComments/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../v1/plugins/am.js'), 'utf8'), /getMusicComments/);
 });
 
 for (const version of [1, 2]) test(`QQ V${version}: real comment IDs, ReplyCnt, quotes and HasMore drive native continuation`, async () => {

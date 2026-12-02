@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../plugins/v2/kg.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../plugins/kg.js'), 'utf8');
 const hash = '1a'.repeat(16), high = '2b'.repeat(16), lossless = '3c'.repeat(16);
 const payload = { audioBase64: Buffer.from([0, 255, 128, 0, 17, 32]).toString('base64'), format: 's16le', sampleRate: 8000, channels: 1 };
 function fixture(body = {status: 1, error_code: 0, data: []}, status = 200) {

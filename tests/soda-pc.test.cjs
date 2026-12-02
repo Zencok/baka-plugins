@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
-const source = fs.readFileSync(path.join(__dirname, '../plugins/v2/soda.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../plugins/soda.js'), 'utf8');
 // Derive the explicitly requested shipped defaults; never repeat credentials in fixtures/output.
 const builtin = name => source.match(new RegExp('const ' + name + ' = "([^"\\n]+)";'))[1];
 const defaults = { key: builtin('BUILTIN_XHEADERS_KEY'), session: builtin('BUILTIN_PC_SESSIONID') };

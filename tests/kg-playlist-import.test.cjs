@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../plugins/kg.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../v1/plugins/kg.js'), 'utf8');
 const gcid = 'gcid_3z1706y71zez0ba';
 const globalId = 'collection_3_2206217896_14_0';
 const share = `https://m.kugou.com/songlist/${gcid}/?src_cid=3z1706y71zez0ba`;

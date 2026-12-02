@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const zlib = require("node:zlib");
 const path = require("node:path");
 const ids = ["am", "wy", "qq", "kg", "kw", "mg", "bilibili"];
-const pluginPath = (id) => path.join(__dirname, "..", "plugins", "v2", id + ".js");
+const pluginPath = (id) => path.join(__dirname, "..", "plugins", id + ".js");
 function load(id, injected = "", vectors = []) {
   let source = fs.readFileSync(pluginPath(id), "utf8").replace("// {{REQUEST_HANDLER}}", injected);
   if (vectors.length)

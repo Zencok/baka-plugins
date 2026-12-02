@@ -29,7 +29,7 @@ function load(format, id, variables) {
       : name === 'buffer' ? { Buffer }
       : name === 'he' ? { decode: value => value } : {},
   };
-  const file = path.join(__dirname, '..', 'plugins', format, id + '.js');
+  const file = path.join(__dirname, '..', format === 'v2' ? 'plugins' : 'v1/plugins', id + '.js');
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
   const plugin = sandbox.module.exports;
   const sdk = {

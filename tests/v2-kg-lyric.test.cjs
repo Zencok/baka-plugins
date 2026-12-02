@@ -10,7 +10,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
 const probe = process.env.BAKA_V2_PROBE;
-const source = fs.readFileSync(path.join(__dirname, '../plugins/v2/kg.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../plugins/kg.js'), 'utf8');
 const entity = { id: 'A'.repeat(32), title: 'Fixture', duration: 180 };
 const key = [0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47,
   0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69];

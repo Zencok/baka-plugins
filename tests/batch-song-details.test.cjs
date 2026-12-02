@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 function load(file, start, end, globals) {
- const source=fs.readFileSync(path.join(__dirname, '../plugins', file),'utf8');
+ const source=fs.readFileSync(path.join(__dirname, '../v1/plugins', file),'utf8');
  const context=vm.createContext({console:{error(){}},...globals});
  const a=source.indexOf(start);vm.runInContext(source.slice(a,source.indexOf(end,a)),context);return context;
 }
