@@ -52,21 +52,21 @@ function page(origin = 'https://distribution.example') {
   };
 }
 
-test('default UI advertises V2 and generates root HTTPS distribution links', () => {
+test('default UI advertises V2 and generates versioned V2 HTTPS distribution links', () => {
   assert.match(html, /id="pluginApiVersion" value="2"/);
   assert.match(html, /V2（推荐）/);
   assert.match(html, /V1（已归档）/);
   const result = page('http://distribution.example').generate('2', 'ikun', 'card&value/.json');
   const url = new URL(result.subscription);
   assert.equal(url.protocol, 'https:');
-  assert.equal(url.pathname, '/api/subscription');
+  assert.equal(url.pathname, '/api/v2/subscription.json');
   assert.equal(url.searchParams.get('key'), 'card&value/.json');
-  assert.ok(result.plugins.some(value => new URL(value).pathname === '/plugins/qq.js'));
+  assert.ok(result.plugins.some(value => new URL(value).pathname === '/v2/plugins/qq.js'));
   for (const value of result.plugins) {
     const plugin = new URL(value);
     assert.equal(plugin.protocol, 'https:');
-    assert.match(plugin.pathname, /^\/plugins\//);
-    if (['/plugins/bilibili.js', '/plugins/mg.js', '/plugins/soda.js'].includes(plugin.pathname)) {
+    assert.match(plugin.pathname, /^\/v2\/plugins\//);
+    if (['/v2/plugins/bilibili.js', '/v2/plugins/mg.js', '/v2/plugins/soda.js'].includes(plugin.pathname)) {
       assert.equal(plugin.search, '');
     } else {
       assert.equal(plugin.searchParams.get('key'), 'card&value/.json');
@@ -74,12 +74,12 @@ test('default UI advertises V2 and generates root HTTPS distribution links', () 
   }
 });
 
-test('V1 selection generates only archived routes and retains old suffix convention', () => {
+test('V1 selection preserves original compatibility routes and retains old suffix convention', () => {
   const result = page().generate('1', 'ikun', 'card&value');
   const url = new URL(result.subscription);
-  assert.equal(url.pathname, '/v1/api/subscription.json');
+  assert.equal(url.pathname, '/api/subscription.json');
   assert.equal(url.searchParams.get('key'), 'card&value.json');
-  for (const value of result.plugins) assert.match(new URL(value).pathname, /^\/v1\/plugins\//);
+  for (const value of result.plugins) assert.match(new URL(value).pathname, /^\/plugins\//);
   assert.ok(!result.plugins.some(value => new URL(value).pathname.endsWith('/soda.js')));
 });
 

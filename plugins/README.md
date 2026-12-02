@@ -32,11 +32,13 @@ throw errors.
 
 ## Distribution and authoring
 
-Use `/api/subscription` and `/plugins/qq` (the `.json`/`.js` route aliases
-also work). Existing `/api/v2/subscription` and `/v2/plugins/qq` links remain compatible.
+Use `/api/v2/subscription.json` and `/v2/plugins/qq.js` (the extensionless
+`/api/v2/subscription` and `/v2/plugins/qq` aliases also work).
 Public download and update URLs use HTTPS. Responses, not filenames or MIME types, identify imports. Source and
-key parameters are encoded without adding or stripping suffixes. V1 templates
-and routes are archived under `v1/` and retain their original versions.
+key parameters are encoded without adding or stripping suffixes. V2 templates
+remain directly under `plugins/`; archived V1 templates remain under `v1/` with
+their original versions. The original `/api/subscription.json` and `/plugins/`
+routes continue to serve V1; `/v1/` routes are compatibility aliases.
 
 Distributed files export `manifest` and grouped `handlers`. They use QuickJS
 JavaScript plus the HTTP, byte, text, crypto, storage and logging SDK; no npm,
@@ -101,8 +103,8 @@ playback support do not gain an AM subscription entry.
 ## Linglan Apple Music (V2 only)
 
 Linglan adds `cc.baka.am` to V2 subscriptions only. Use
-`/api/subscription?source=linglan&key=YOUR_KEY` or
-`/plugins/am?source=linglan&key=YOUR_KEY`. V1 Linglan remains unchanged.
+`/api/v2/subscription.json?source=linglan&key=YOUR_KEY` or
+`/v2/plugins/am.js?source=linglan&key=YOUR_KEY`. V1 Linglan remains unchanged.
 The five quality identifiers are `128k`, `320k`, `flac`, `flac24bit` and `hires`;
 they pass through without a wire mapping. A returned quality takes precedence
 over the requested quality.

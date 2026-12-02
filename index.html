@@ -1788,22 +1788,22 @@
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">订阅 (有 Key)</div>
-                        <div class="api-url">/api/subscription?source=ikun&amp;key=YOUR_KEY</div>
+                        <div class="api-url">/api/v2/subscription.json?source=ikun&amp;key=YOUR_KEY</div>
                     </div>
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">订阅 (内置 Key)</div>
-                        <div class="api-url">/api/subscription?source=cihedai</div>
+                        <div class="api-url">/api/v2/subscription.json?source=cihedai</div>
                     </div>
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">单个插件下载 (需要 Key)</div>
-                        <div class="api-url">/plugins/{platform}.js?source=ikun&key=YOUR_API_KEY</div>
+                        <div class="api-url">/v2/plugins/{platform}.js?source=ikun&key=YOUR_API_KEY</div>
                     </div>
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">免密插件下载</div>
-                        <div class="api-url">/plugins/{platform}.js</div>
+                        <div class="api-url">/v2/plugins/{platform}.js</div>
                     </div>
                 </div>
             </div>
@@ -2123,8 +2123,8 @@
             if (apiKey) query.set('key', apiKey);
             // Only the original V1 client needs its historical URL convention.
             const subscriptionUrl = v2
-                ? `${baseUrl}/api/subscription?${query}`
-                : `${baseUrl}/v1/api/subscription.json?${query}.json`;
+                ? `${baseUrl}/api/v2/subscription.json?${query}`
+                : `${baseUrl}/api/subscription.json?${query}.json`;
 
             document.getElementById('subscriptionUrl').textContent = subscriptionUrl;
 
@@ -2153,7 +2153,7 @@
                 if (plugin.requiresKey && !supported.includes(plugin.file)) return;
 
                 const v2 = document.getElementById('pluginApiVersion').value === '2';
-                let pluginUrl = `${baseUrl}${v2 ? '/plugins/' : '/v1/plugins/'}${plugin.file}`;
+                let pluginUrl = `${baseUrl}${v2 ? '/v2/plugins/' : '/plugins/'}${plugin.file}`;
 
                 if (plugin.requiresKey) {
                     pluginUrl += `?source=${encodeURIComponent(selectedSource.source)}`;

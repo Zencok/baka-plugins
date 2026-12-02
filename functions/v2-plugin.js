@@ -24,7 +24,7 @@ function selectedSource(query = {}) {
 }
 function pluginUrl(event, platform, selected) {
   const base = distributionBaseUrl(event);
-  let url = base + '/plugins/' + platform + '.js';
+  let url = base + '/v2/plugins/' + platform + '.js';
   if (!V2_FREE_PLUGINS.includes(platform + '.js')) {
     url += '?source=' + encodeURIComponent(selected.source);
     if (selected.config.requiresKey) url += '&key=' + encodeURIComponent(selected.key);
@@ -39,7 +39,7 @@ exports.handler = async event => {
   if (event.httpMethod === 'OPTIONS') return reply(200, '');
   if (event.httpMethod !== 'GET') return reply(405, JSON.stringify({ error: 'Method Not Allowed' }));
   const query = event.queryStringParameters || {};
-  const raw = query.plugin || (event.path || '').match(/^\/(?:v2\/)?plugins?\/([^/?]+)$/)?.[1];
+  const raw = query.plugin || (event.path || '').match(/^\/v2\/plugins\/([^/?]+)$/)?.[1];
   const platform = typeof raw === 'string' ? raw.replace(/\.js$/, '') : '';
   if (!PLATFORMS.includes(platform)) return reply(400, JSON.stringify({ error: 'Invalid V2 plugin' }));
   const free = V2_FREE_PLUGINS.includes(platform + '.js');

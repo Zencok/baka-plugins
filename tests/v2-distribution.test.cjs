@@ -33,7 +33,7 @@ test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async 
       if (baseUrl !== undefined) event.baseUrl = baseUrl;
       for (const [sub, provider, prefix] of [
         [v1Subscription, v1Plugin, '/v1/plugins/'],
-        [subscription, plugin, '/plugins/'],
+        [subscription, plugin, '/v2/plugins/'],
       ]) {
         const response = await sub.handler(event);
         assert.equal(response.statusCode, 200, response.body);

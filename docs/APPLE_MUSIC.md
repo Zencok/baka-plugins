@@ -27,9 +27,9 @@ ikun 的 Apple Music 仅支持客户端 `320k`、`flac`、`hires`，不透传取
 同一 ikun 适配的其他平台映射为 wy→wyy、tx/qq→qq、kg→kugou、kw→kuwo。仅网易云（wy→wyy）的客户端 `atmos` 请求上游 `atmos_plus`，
 客户端 `atmos_plus` 请求上游 `atmos`，响应反向转换为客户端词汇；QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传非空 `ekey`。
 
-V2 使用 HTTPS 分发，订阅地址为 `/api/subscription?source=ikun&key=YOUR_KUNYIN_CARD`，独立插件为 `/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数为 `key`。
-V1 已归档，订阅地址为 `/v1/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json`，独立插件为 `/v1/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`。
-原有 `/api/v2/subscription`、`/api/v2/subscription.json` 和 `/v2/plugins/` 地址继续作为 V2 别名。
+V2 使用 HTTPS 分发，订阅地址为 `/api/v2/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD`，独立插件为 `/v2/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数为 `key`。V2 订阅也支持无扩展名的 `/api/v2/subscription`。
+V1 已归档，原有订阅地址 `/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json` 与独立插件地址 `/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD` 继续提供 V1。
+`/v1/api/subscription.json` 和 `/v1/plugins/` 保留为 V1 兼容入口；模板的归档目录不改变公开地址的版本含义。
 聆澜仅 V2 开放 AM，协议见下节；其他未适配音源不开放 AM。
 不要提交真实 Key 或含真实 Key 的插件产物；订阅下载链接本身包含凭据，应按私有配置处理。
 
@@ -49,8 +49,8 @@ Apple Music V2 的官方直连逻辑位于 `plugins/am.js` 模板；
 参考为用户提供的 `聆澜-AppleMusic-0.1.1.js`；内部清单版本实际为 `0.2.0`，作者聆澜、许可证 MIT。
 来源与许可证声明见 `plugins/ATTRIBUTION.md`。
 
-订阅：`/api/subscription?source=linglan&key=YOUR_KEY`。
-独立插件：`/plugins/am.js?source=linglan&key=YOUR_KEY`。
+订阅：`/api/v2/subscription.json?source=linglan&key=YOUR_KEY`。
+独立插件：`/v2/plugins/am.js?source=linglan&key=YOUR_KEY`。
 五档标识 `128k`、`320k`、`flac`、`flac24bit`、`hires` 按原值请求，返回有效的实际音质时以响应为准。
 档位名称不证明实际码率、位深或某首歌可用；AAC/ALAC 仍由原生初始化段识别。
 
