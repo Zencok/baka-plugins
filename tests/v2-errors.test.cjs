@@ -26,6 +26,14 @@ function sdkFor(respond) {
   const values = new Map();
   return {
     settings: {},
+    session: {
+      open: () => 'fixture-session',
+      request: async (handle, request) => {
+        assert.equal(handle, 'fixture-session');
+        const value = await respond({ ...request, body: JSON.stringify(request.body) });
+        return { status: 200, ...value };
+      },
+    },
     http: {
       request: async (request) => {
         const value = await respond(request);

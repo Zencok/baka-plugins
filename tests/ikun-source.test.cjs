@@ -41,6 +41,7 @@ const effectiveHeaders = (headers, excluded = []) => Object.fromEntries(Object.e
 
 function transport(respond) {
   const calls = [];
+  const opened = [];
   const axios = async options => {
     calls.push({ url: options.url, body: plain(options.data), config: options });
     return { status: 200, data: await respond(calls.at(-1)) };
@@ -57,9 +58,78 @@ function transport(respond) {
       calls.push({ url: options.url, body: options.body ? JSON.parse(options.body) : null, config: options });
       return { status: 200, body: await respond(calls.at(-1)) };
     } },
+    storage: { get: async () => 'fixture-device', set: async () => {} },
+    session: {
+      open(config) {
+        opened.push(true);
+        assert.deepEqual(Object.keys(config).sort(), ['baseUrl', 'deviceId', 'keyVer', 'proofSecret', 'serverPublicKey']);
+        assert.equal(Number.isSafeInteger(config.keyVer), true);
+        assert.equal(/^[a-f0-9]{64}$/i.test(config.serverPublicKey), true);
+        assert.equal(/^[a-f0-9]{64}$/i.test(config.proofSecret), true);
+        assert.equal(Object.hasOwn(config, 'platform'), false);
+        assert.equal(Object.hasOwn(config, 'appVer'), false);
+        assert.equal(config.deviceId, 'fixture-device');
+        return 'fixture-session';
+      },
+      async request(handle, options) {
+        assert.equal(handle, 'fixture-session');
+        assert.equal(typeof options.body, 'object');
+        assert.equal(options.method, 'POST');
+        calls.push({ native: true, url: 'session:' + options.path, body: plain(options.body), config: plain(options) });
+        return { status: 200, body: await respond(calls.at(-1)) };
+      },
+    },
   };
-  return { calls, axios, sdk };
+  return { calls, opened, axios, sdk };
 }
+
+test('V2 protected adapter stays idle at import and opens one session for concurrent explicit requests', async () => {
+  const f = await adapter(2, 'qq', async () => ({ code: 200, url: 'https://audio.example.test/fixture' }));
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.opened.length, 0);
+  let stored;
+  let writes = 0;
+  let randomCalls = 0;
+  f.sdk.crypto.randomBytes = size => { randomCalls++; assert.equal(size, 24); return 'a'.repeat(size * 2); };
+  f.sdk.storage = {
+    get: async () => stored,
+    set: async (name, value) => { assert.equal(name, 'native.session.device'); writes++; stored = value; },
+  };
+  const open = f.sdk.session.open;
+  f.sdk.session.open = config => { assert.equal(config.deviceId, stored); return open({ ...config, deviceId: 'fixture-device' }); };
+  await Promise.all([f.request(itemFor('qq'), 'flac'), f.request(itemFor('qq'), 'flac')]);
+  await f.request(itemFor('qq'), 'flac');
+  assert.equal(randomCalls, 1);
+  assert.equal(writes, 1);
+  assert.equal(f.opened.length, 1);
+  assert.equal(f.calls.length, 3);
+});
+
+test('V2 protected adapter retries failed local opening and redacts native HTTP failures', async () => {
+  const f = await adapter(2, 'qq', async () => ({ code: 200, url: 'https://audio.example.test/fixture' }));
+  const open = f.sdk.session.open;
+  let attempts = 0;
+  f.sdk.session.open = config => {
+    if (++attempts === 1) throw new Error(key + ' private opening diagnostic');
+    return open(config);
+  };
+  await assert.rejects(f.request(itemFor('qq'), 'flac'), error => !error.message.includes(key) && !error.message.includes('diagnostic'));
+  assert.equal(f.calls.length, 0);
+  await f.request(itemFor('qq'), 'flac');
+  assert.equal(attempts, 2);
+  f.sdk.session.request = async () => ({ status: 403, body: { code: 200, url: 'https://audio.example.test/rejected' } });
+  await assert.rejects(f.request(itemFor('qq'), 'flac'));
+});
+
+test('V2 protected adapter asks older clients to update before opening or sending requests', async () => {
+  for (const session of [undefined, {}, { open() {} }]) {
+    const f = await adapter(2, 'qq', async () => { throw new Error('Unexpected request'); });
+    f.sdk.session = session;
+    await assert.rejects(f.request(itemFor('qq'), 'flac'), /更新客户端/);
+    assert.equal(f.opened.length, 0);
+    assert.equal(f.calls.length, 0);
+  }
+});
 
 async function generatedV1(platform, credential = key) {
   const response = await v1.handler({ httpMethod: 'GET', path: '/plugins/' + platform + '.js',
@@ -95,11 +165,14 @@ async function adapter(version, platform, respond, credential = key) {
 }
 
 function assertMediaCall(call, platform, quality) {
-  assert.equal(call.url, endpoint);
+  assert.equal(call.url, call.native ? 'session:/app/getUrl' : endpoint);
   assert.equal(call.config.method, 'POST');
   assert.deepEqual(call.body, { platform: platforms[platform], musicId: musicIdFor(platform), quality: wireQuality(platform, quality), authst: key });
   assert.deepEqual(Object.keys(call.body), ['platform', 'musicId', 'quality', 'authst']);
-  assert.deepEqual(effectiveHeaders(call.config.headers), mediaHeaders);
+  if (call.native) {
+    assert.equal(Object.hasOwn(call.config, 'headers'), false);
+    assert.equal(Object.hasOwn(call.config, 'url'), false);
+  } else assert.deepEqual(effectiveHeaders(call.config.headers), mediaHeaders);
 }
 
 async function localMediaReceiver(t) {
@@ -145,7 +218,7 @@ function localSdk() {
   }) } };
 }
 
-for (const version of [1, 2]) test(`ikun V${version}: real loopback HTTP preserves exactly three media headers and ordered UTF-8 JSON`, async t => {
+for (const version of [1]) test(`ikun V${version}: real loopback HTTP preserves exactly three media headers and ordered UTF-8 JSON`, async t => {
   const receiver = await localMediaReceiver(t);
   const credential = 'fixture-kunyin-密钥-🎵-$&-only';
   const axios = require('axios').create({ proxy: false });
@@ -238,7 +311,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     const f = await adapter(version, platform, async () => { throw new Error(key + ' PRIVATE-BACKEND-DETAIL'); });
     await assert.rejects(f.request(itemFor(platform), qualities[platform][0]), error => !error.message.includes(key) && !error.message.includes('PRIVATE-BACKEND-DETAIL'));
     assert.equal(f.calls.length, 1);
-    assert.equal(f.calls[0].url, endpoint);
+    assert.equal(f.calls[0].url, version === 2 ? 'session:/app/getUrl' : endpoint);
   });
   test(`ikun V${version} ${platform}: failures never fall back to old music/url`, async () => {
     for (const reply of [{ code: 403, msg: 'fixture rejected' }, { code: 200 }, 'invalid']) {
@@ -248,7 +321,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
       catch (error) { assert.equal(typeof error.message, 'string'); }
       assert.ok(!result || !result.url);
       assert.equal(f.calls.length, 1);
-      assert.equal(f.calls[0].url, endpoint);
+      assert.equal(f.calls[0].url, version === 2 ? 'session:/app/getUrl' : endpoint);
     }
   });
 }
@@ -309,8 +382,8 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
   });
 }
 
-for (const version of [1, 2]) test(`Apple V${version}: catalog and native key APIs retain music endpoints and header authentication`, async () => {
-  const f = await mediaProvider(version, 'am', async call => call.url.endsWith('/music/search')
+for (const version of [1, 2]) test(`Apple V${version}: catalog and native key APIs use their versioned transport`, async () => {
+  const f = await mediaProvider(version, 'am', async call => /\/(?:music|app)\/search$/.test(call.url)
     ? { code: 200, hasNext: false, data: [{ id: 123, name: 'Fixture Apple catalog song' }] }
     : { code: 200, data: { ctx: 'fixture-context', state: 'fixture-state' } });
   if (version === 1) {
@@ -320,12 +393,14 @@ for (const version of [1, 2]) test(`Apple V${version}: catalog and native key AP
     assert.equal((await f.plugin.handlers.search({ query: 'fixture', kind: 'music', limit: 20 }, f.sdk)).items[0].title, 'Fixture Apple catalog song');
     await f.plugin.handlers.media.license({ payload: { uri: 'skd://itunes.apple.com/P000000000/s1/e1' } }, f.sdk);
   }
-  assert.deepEqual(f.calls.map(call => call.url), ['https://c.wwwweb.top/music/search', 'https://c.wwwweb.top/music/key']);
+  assert.deepEqual(f.calls.map(call => call.url), version === 2 ? ['session:/app/search','session:/app/key'] : ['https://c.wwwweb.top/music/search', 'https://c.wwwweb.top/music/key']);
   for (const call of f.calls) {
-    assert.equal(call.config.headers['X-API-Key'], key);
-    assert.equal(call.config.headers['Content-Type'], 'application/json');
+    if (version === 1) {
+      assert.equal(call.config.headers['X-API-Key'], key);
+      assert.equal(call.config.headers['Content-Type'], 'application/json');
+    } else assert.equal(call.config.headers, undefined);
     assert.equal(call.body.source, 'am');
-    assert.equal(Object.hasOwn(call.body, 'authst'), false);
+    assert.equal(Object.hasOwn(call.body, 'authst'), version === 2);
   }
   assert.equal(f.calls[1].body.musicId, '0');
 });
@@ -350,9 +425,9 @@ for (const version of [1, 2]) for (const keyEndpoint of ['/app/key', 'https://c.
     for (const [uri, musicId] of [['skd://itunes.apple.com/P000000000/s1/e1', '0'], ['skd://itunes.apple.com/P123/s1/e1', '123']]) {
       assert.deepEqual(plain(await license({ ...media.appleMusic, uri })), template);
       const call = f.calls.at(-1);
-      assert.equal(call.url, 'https://c.wwwweb.top/app/key');
-      assert.equal(call.config.headers['X-API-Key'], key);
-      assert.deepEqual(call.body, { source: 'am', musicId, uri });
+      assert.equal(call.url, version === 2 ? 'session:/app/key' : 'https://c.wwwweb.top/app/key');
+      if (version === 1) assert.equal(call.config.headers['X-API-Key'], key);
+      assert.deepEqual(call.body, { source: 'am', musicId, uri, ...(version === 2 ? {authst:key} : {}) });
     }
     for (const invalid of ['https://foreign.test/app/key', '//foreign.test/app/key', '/app/../key', '/app/key?token=x', '/app/key#x', '/app/other', '/app//key', '/app/key/']) {
       await assert.rejects(license({ adamId: '123', uri: 'skd://itunes.apple.com/P123/s1/e1', keyEndpoint: invalid }));

@@ -43,7 +43,7 @@ test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async 
         assert.ok(entries.some(entry => entry.url === expected + prefix + 'bilibili.js'));
         const served = await provider.handler({ ...event, queryStringParameters: { ...query, plugin: 'wy.js' } });
         assert.equal(served.statusCode, 200);
-        const updateUrl = served.body.match(/const UPDATE_URL = ("[^\n]*");/);
+        const updateUrl = served.body.match(/const UPDATE_URL\s*=\s*("[^\n]*");/);
         assert.ok(updateUrl);
         assert.equal(JSON.parse(updateUrl[1]), paidUrl);
         if (provider === plugin) {
@@ -104,6 +104,11 @@ test('credential-specific V2 documents forbid shared caching and source transfor
 function fixture(config, platform, responses, key = 'test-key') {
   const calls = [];
   const sdk = {
+    storage: { get: async () => 'fixture-device' },
+    session: {
+      open: () => 'fixture-session',
+      request: async (handle, options) => { assert.equal(handle, 'fixture-session'); calls.push(options); const next = responses.shift(); if (next instanceof Error) throw next; return { status: 200, body: next }; },
+    },
     http: { request: async options => { calls.push(options); const next = responses.shift(); if (next instanceof Error) throw next; return { status: 200, body: next }; } },
     bytes: { encode: value => Buffer.from(value).toString('hex') },
     crypto: { hash: (algorithm, hex) => crypto.createHash(algorithm).update(Buffer.from(hex, 'hex')).digest('hex'), randomBytes: n => 'ab'.repeat(n) },
@@ -118,9 +123,9 @@ const audio = Buffer.from('ID3audio').toString('hex');
 test('ikun and query source adapters use direct SDK calls and encode identifiers', async () => {
   const f = fixture(plugin.selectedSource({ source: 'ikun', key: 'test-key' }).config, 'qq', [{ code: 200, url: 'https://audio.test/qq' }]);
   assert.equal((await f.requestMusicUrl({ songmid: 'abc' }, 'flac', f.sdk)).url, 'https://audio.test/qq');
-  assert.equal(f.calls[0].url, 'https://c.wwwweb.top/app/getUrl');
-  assert.deepEqual(JSON.parse(f.calls[0].body), { platform: 'qq', musicId: 'abc', quality: 'flac', authst: 'test-key' });
-  assert.equal(f.calls[0].headers['X-API-Key'], undefined);
+  assert.equal(f.calls[0].path, '/app/getUrl');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)), { platform: 'qq', musicId: 'abc', quality: 'flac', authst: 'test-key' });
+  assert.equal(f.calls[0].headers, undefined);
   const q = fixture(SOURCE_CONFIG.linglan, 'wy', [{ code: 200, url: 'https://audio.test/wy' }]);
   await q.requestMusicUrl({ id: 'a&b/?' }, 'flac', q.sdk);
   assert.equal(new URL(q.calls[0].url).searchParams.get('songId'), 'a&b/?');
@@ -135,8 +140,9 @@ test('lxmusic applies configured source mapping and auth header', async () => {
 test('Apple source adapter retains public authentication and endpoint envelope', async () => {
   const f = fixture(plugin.selectedSource({ source: 'ikun', key: 'test-key' }).config, 'am', [{ code: 200, data: { items: [] } }]);
   assert.equal((await f.api('/music/search', { source: 'am', keyword: 'test' }, f.sdk)).code, 200);
-  assert.equal(f.calls[0].url, SOURCE_CONFIG.ikun.url + '/music/search');
-  assert.equal(f.calls[0].headers['X-API-Key'], 'test-key');
+  assert.equal(f.calls[0].path, '/app/search');
+  assert.equal(f.calls[0].body.authst, 'test-key');
+  assert.equal(f.calls[0].headers, undefined);
 });
 test('OI packet preserves SHA256 core, XOR framing and MD5 trailer using SDK primitives', async () => {
   const key = '0123456789abcdef0123456789abcdef';
