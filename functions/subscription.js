@@ -1,2 +1,2 @@
-/** Primary distribution serves the V2 subscription. */
-module.exports = require('./v2-subscription');
+/** Preserve the original subscription endpoint for V1 clients. */
+module.exports = require('../v1/functions/subscription');

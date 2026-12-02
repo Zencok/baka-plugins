@@ -15,9 +15,12 @@ retain strict parsing. No runtime V1 module or npm shim is shipped.
 The source-handler generator shares trusted public source wire algorithms at
 server generation time, then emits direct SDK calls. Subscription metadata comes
 from the current templates, preserving author information. Provider updates keep
-their package ID and canonical `/plugins/` update route; source/key selectors
+their package ID and canonical `/v2/plugins/` update route; source/key selectors
 never change ownership. Subscription and update links use HTTPS for public hosts.
-Explicit V2 routes remain compatible aliases; archived V1 routes use `/v1/`.
+V2 subscriptions use `/api/v2/subscription.json`, with `/api/v2/subscription`
+as an extensionless alias. The original `/api/subscription.json` and `/plugins/`
+routes remain V1-compatible; `/v1/` routes are aliases. These public routes are
+independent of the template directories: V2 stays in `plugins/`, V1 in `v1/`.
 
 Page boundaries respect the current request limit. Complete import snapshots
 remain provider-local and bounded, with opaque reference tokens. Native imports

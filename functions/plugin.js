@@ -1,2 +1,2 @@
-/** Primary distribution serves native V2 packages. */
-module.exports = require('./v2-plugin');
+/** Preserve original plugin download and update links for V1 clients. */
+module.exports = require('../v1/functions/plugin');

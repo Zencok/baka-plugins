@@ -25,7 +25,7 @@
   status = 200
   force = true
 
-# Subscription API
+# Original subscription API remains V1 for existing clients.
 [[redirects]]
   from = "/api/subscription"
   to = "/.netlify/functions/subscription"
@@ -38,7 +38,7 @@
   status = 200
   force = true
 
-# Plugin download (/plugins/:plugin and /plugin/:plugin)
+# Original plugin download/update routes remain V1; templates live in v1/.
 [[redirects]]
   from = "/plugins/:plugin"
   to = "/.netlify/functions/plugin?plugin=:plugin"

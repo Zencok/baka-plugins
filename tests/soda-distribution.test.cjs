@@ -30,7 +30,7 @@ test('Soda is a source-independent V2 provider and never enters V1 configuration
     assert.equal(result.statusCode, 200);
     const entries = JSON.parse(result.body).plugins.filter(p => p.id === 'cc.baka.soda');
     assert.equal(entries.length, 1);
-    assert.equal(new URL(entries[0].url).pathname, '/plugins/soda.js');
+    assert.equal(new URL(entries[0].url).pathname, '/v2/plugins/soda.js');
     assert.equal(new URL(entries[0].url).search, '');
   }
 });
@@ -76,7 +76,7 @@ test('subscription webpage offers Soda only for V2 and creates a source-free lin
   vm.runInContext("selectedSource={source:'cihedai'}; generatePluginCards('', 'https://distribution.test');", context);
   assert.equal(cards.filter(card => card.innerHTML.includes('汽水音乐')).length, 1);
   assert.equal(cards.find(card => card.innerHTML.includes('汽水音乐')).querySelector('.plugin-url-detail').textContent,
-    'https://distribution.test/plugins/soda.js');
+    'https://distribution.test/v2/plugins/soda.js');
   cards.length = 0;
   version = '1';
   vm.runInContext("generatePluginCards('', 'https://distribution.test');", context);
