@@ -71,7 +71,16 @@ function loadSource(source, respond, settings = {}) {
       encode: (value, encoding = 'utf8') => Buffer.from(value, encoding).toString('hex'),
       decode: (value, encoding = 'utf8') => Buffer.from(value, 'hex').toString(encoding),
     },
-    crypto: { hash: (algorithm, value) => crypto.createHash(algorithm).update(Buffer.from(value, 'hex')).digest('hex') },
+    crypto: { hash: (algorithm, value) => crypto.createHash(algorithm).update(Buffer.from(value, 'hex')).digest('hex'), randomBytes: size => 'ab'.repeat(size) },
+    session: {
+      open: () => 'fixture-session',
+      request: async (handle, options) => {
+        assert.equal(handle, 'fixture-session');
+        const request = { ...options, url: ikunOrigin + options.path, body: JSON.stringify(options.body), nativeSession: true };
+        calls.push(request);
+        return { status: 200, body: await respond(request, calls.length) };
+      },
+    },
     text: { decodeHtml: value => String(value) },
     storage: { get: key => storage.get(key) ?? null, set: (key, value) => storage.set(key, value), remove: key => storage.delete(key) },
     log: { debug() {}, info() {}, warn() {}, error() {} },
@@ -227,6 +236,7 @@ function ikunFixture() {
     if (url.origin !== ikunOrigin) return;
     const headers = lowerHeaders(request.headers);
     const body = JSON.parse(request.body);
+    const routePath = url.pathname.replace(/^\/app\/(?!getUrl)/, '/music/');
     assert.equal(request.method, 'POST');
     assert.equal(headers.authorization, undefined);
     assert.equal(url.search, '');
@@ -238,39 +248,40 @@ function ikunFixture() {
       else assert.equal(headers.accept, undefined);
       assert.deepEqual(Object.fromEntries(Object.entries(headers).filter(([name]) =>
         headers[name] !== undefined && !['host', 'connection', 'content-length', 'transfer-encoding', 'accept'].includes(name))),
-      { 'content-type': 'application/json', 'accept-encoding': 'gzip', 'user-agent': 'okhttp/5.5.1' });
+      request.nativeSession ? {} : { 'content-type': 'application/json', 'accept-encoding': 'gzip', 'user-agent': 'okhttp/5.5.1' });
       assert.ok(ikunQualities.includes(body.quality));
       return { code: 200, url: 'https://cdn.test/audio/final.m3u8', adamId: '456',
-        quality: body.quality, codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' };
+        quality: body.quality, codec: 'alac', audioGroup: 'lossless', keyEndpoint: request.nativeSession ? '/app/key' : '/music/key' };
     }
-    assert.equal(headers['x-api-key'], card);
-    assert.equal(headers['content-type'], 'application/json');
+    assert.equal(headers['x-api-key'], request.nativeSession ? undefined : card);
+    assert.equal(headers['content-type'], request.nativeSession ? undefined : 'application/json');
     assert.equal(body.source, 'am');
-    assert.equal(Object.hasOwn(body, 'authst'), false);
+    assert.equal(Object.hasOwn(body, 'authst'), !!request.nativeSession);
+    if (request.nativeSession) { assert.equal(body.authst, card); delete body.authst; }
     const songs = [{ id: '101', name: 'Ikun song 1' }, { id: '102', name: 'Ikun song 2' }];
-    if (url.pathname === '/music/search') {
+    if (routePath === '/music/search') {
       assert.ok(['song', 'album', 'artist'].includes(body.type));
       assert.equal(body.page, 1);
       assert.equal(body.limit, 20);
       return { code: 200, hasNext: false, total: 2, data: body.type === 'song' ? songs
         : [{ id: '9', name: 'Ikun ' + body.type + ' 1' }, { id: '8', name: 'Ikun ' + body.type + ' 2' }] };
     }
-    if (url.pathname === '/music/album') {
+    if (routePath === '/music/album') {
       assert.deepEqual(body, { source: 'am', musicId: '9', page: 1, limit: 100 });
       return { code: 200, hasNext: false, info: { id: '9', name: 'Ikun album detail' }, data: songs };
     }
-    if (url.pathname === '/music/artist') {
+    if (routePath === '/music/artist') {
       assert.deepEqual(body, { source: 'am', musicId: '8', view: body.view, page: 1, limit: 20 });
       assert.ok(['songs', 'albums'].includes(body.view));
       return { code: 200, hasNext: false, data: body.view === 'songs' ? songs
         : [{ id: '9', name: 'Ikun artist album 1' }, { id: '7', name: 'Ikun artist album 2' }] };
     }
-    if (url.pathname === '/music/lyric') {
+    if (routePath === '/music/lyric') {
       assert.deepEqual(body, { source: 'am', musicId: '123' });
       return { code: 200, data: { ttml, trans: 'source translation', roma: 'source romanization',
         chroma: 'source chroma', chase: 'source chase' } };
     }
-    if (url.pathname === '/music/key') return { code: 200, data: template };
+    if (routePath === '/music/key') return { code: 200, data: template };
     throw new Error('Unexpected Ikun fixture endpoint');
   });
 }
@@ -454,8 +465,8 @@ test('Ikun source search retains all four kinds, original payloads and source pa
       ? ['Ikun song 1', 'Ikun song 2'] : ['Ikun ' + kind + ' 1', 'Ikun ' + kind + ' 2']);
     assert.equal(plugin.calls.length, before + 2, 'source result is sliced locally at limit 1');
     for (const call of plugin.calls.slice(before)) {
-      assert.equal(call.url, ikunOrigin + '/music/search');
-      assert.deepEqual(JSON.parse(call.body), { source: 'am', keyword: 'source fixture', type: wireType, page: 1, limit: 20 });
+      assert.equal(call.url, ikunOrigin + '/app/search');
+      assert.deepEqual(JSON.parse(call.body), { source: 'am', keyword: 'source fixture', type: wireType, page: 1, limit: 20, authst: card });
     }
   }
 });
@@ -477,9 +488,9 @@ test('Ikun source album, artist members and rich lyrics retain source precedence
     ttml, chroma: 'source chroma', chase: 'source chase',
   });
   assert.ok(plugin.calls.every(call => new URL(call.url).origin === ikunOrigin));
-  assert.ok(plugin.calls.some(call => call.url.endsWith('/music/album')));
-  assert.ok(plugin.calls.some(call => call.url.endsWith('/music/artist')));
-  assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/music/lyric');
+  assert.ok(plugin.calls.some(call => call.url.endsWith('/app/album')));
+  assert.ok(plugin.calls.some(call => call.url.endsWith('/app/artist')));
+  assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/app/lyric');
 });
 
 test('Ikun retains all three private media tiers and its license protocol alongside the common official routes', async () => {
@@ -489,15 +500,15 @@ test('Ikun retains all three private media tiers and its license protocol alongs
     const media = plain(await invoke(plugin, 'media.resolve', { entity: { id: '123' }, quality }));
     assert.deepEqual(media, { type: 'apple-hls', quality, appleMusic: {
       version: 1, playlistUrl: 'https://cdn.test/audio/final.m3u8', adamId: '456',
-      keyEndpoint: '/music/key', codec: 'alac', audioGroup: 'lossless',
+      keyEndpoint: '/app/key', codec: 'alac', audioGroup: 'lossless',
     } });
     assert.equal(plugin.calls.length, before + 1);
     assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/app/getUrl');
   }
   for (const [uri, musicId] of [[publicUri, '0'], [trackUri, '456']]) {
     assert.deepEqual(plain(await invoke(plugin, 'media.license', { payload: { uri, adamId: '456' } })), template);
-    assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/music/key');
-    assert.deepEqual(JSON.parse(plugin.calls.at(-1).body), { source: 'am', musicId, uri });
+    assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/app/key');
+    assert.deepEqual(JSON.parse(plugin.calls.at(-1).body), { source: 'am', musicId, uri, authst: card });
   }
   const before = plugin.calls.length;
   for (const quality of ['128k', 'flac24bit', 'master']) {
@@ -945,7 +956,7 @@ test('Linglan HLS refuses endless masters, missing byte ranges, live media and u
   }
 });
 
-for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifact passes QuickJS inspection; diagnostic URL-remapped copy exercises native HTTP handlers`, { skip: !probe }, async () => {
+for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifact passes QuickJS inspection; diagnostic loopback HTTP/session fixture exercises business mapping without session cryptography`, { skip: !probe }, async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'baka-' + sourceName + '-apple-v2-'));
   const failures = [];
   const captured = [];
@@ -964,7 +975,9 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
         '/service': serviceOrigin, '/ikun': ikunOrigin, '/cdn': 'https://cdn.test' };
       const prefix = Object.keys(origins).find(prefix => request.url.startsWith(prefix + '/'));
       assert.ok(prefix, 'URL remap must use an explicit fixture origin');
-      const original = { url: origins[prefix] + request.url.slice(prefix.length), headers: request.headers, method: request.method, body };
+      const nativeSession = request.headers['x-fixture-session'] === '1';
+      const original = { url: origins[prefix] + request.url.slice(prefix.length),
+        headers: nativeSession ? {} : request.headers, method: request.method, body, nativeSession };
       captured.push(original);
       if (denyCatalog && prefix === '/catalog') {
         response.writeHead(401, { 'Content-Type': 'application/json' });
@@ -994,16 +1007,28 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     assert.equal(inspected.providerId, 'cc.baka.am');
     assert.equal(inspected.version, '1.0.4');
     assert.equal(inspected.lean, true);
-    // Inspect the exact shipped file above. For behavior below, remap HTTP transport
-    // destinations only; production origin checks still receive original HTTPS URLs.
+    // Inspect the exact shipped file above. The diagnostic copy tests business
+    // mapping in the native host through loopback HTTP and a plaintext session
+    // fixture. It does not exercise session encryption or authentication. Every
+    // destination is explicitly remapped; original origins still reach checks.
     const endpoint = 'http://127.0.0.1:' + server.address().port;
     const remaps = [['https://music.apple.com', '/web'], ['https://amp-api.music.apple.com', '/catalog'],
       [serviceOrigin, '/service'], [ikunOrigin, '/ikun'], ['https://cdn.test', '/cdn']];
     assert.ok(source.includes('sdk.http.request('));
-    fs.writeFileSync(diagnostic, source.replaceAll('sdk.http.request(', '_fixtureHttp(sdk, ') + '\n'
+    fs.writeFileSync(diagnostic, source + '\n'
       + 'async function _fixtureHttp(sdk, request) { const routes=' + JSON.stringify(remaps) + ';'
       + 'for (const route of routes) if (request.url.startsWith(route[0]+"/")) return sdk.http.request({...request,url:'
-      + JSON.stringify(endpoint) + '+route[1]+request.url.slice(route[0].length)}); throw new Error("Non-fixture HTTP destination"); }\n');
+      + JSON.stringify(endpoint) + '+route[1]+request.url.slice(route[0].length)}); throw new Error("Non-fixture HTTP destination"); }\n'
+      + 'function _fixtureSdk(sdk) { let sessionOrigin; const handle="loopback-business-session"; return {...sdk,'
+      + 'http:{...sdk.http,request:request=>_fixtureHttp(sdk,request)},session:{'
+      + 'open(config){ if(config.baseUrl!==' + JSON.stringify(ikunOrigin) + ') throw new Error("Non-fixture session origin");'
+      + 'sessionOrigin=config.baseUrl; return handle; },'
+      + 'request(session,request){ if(session!==handle || !sessionOrigin || request.path[0]!=="/") throw new Error("Invalid fixture session");'
+      + 'return _fixtureHttp(sdk,{url:sessionOrigin+request.path,method:request.method,body:JSON.stringify(request.body),'
+      + 'responseType:"json",timeoutMs:request.timeoutMs,headers:{"Content-Type":"application/json","X-Fixture-Session":"1"}}); }}}; }\n'
+      + 'function _fixtureHandlers(group){ for(const name of Object.keys(group)){ const value=group[name];'
+      + 'if(typeof value==="function") group[name]=function(request,sdk){return value(request,_fixtureSdk(sdk));};'
+      + 'else if(value && typeof value==="object") _fixtureHandlers(value); }} _fixtureHandlers(module.exports.handlers);\n');
     async function native(capability, request) {
       fs.writeFileSync(input, JSON.stringify(request));
       const result = await run(probe, [diagnostic, capability, input], { timeout: 20000,
@@ -1018,7 +1043,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
       assert.deepEqual(captured.slice(0, 4).map(call => new URL(call.url).pathname), [
         '/cn/browse', '/cn/new', '/assets/index~B8RKPfmaCI.js', '/v1/catalog/cn/search',
       ]);
-    } else assert.equal(captured[0].url, ikunOrigin + '/music/search');
+    } else assert.equal(captured[0].url, ikunOrigin + '/app/search');
     const second = await native('search', { query: 'native fixture', kind: 'music', limit: 1, cursor: first.nextCursor });
     assert.equal(second.items[0].id, sourceName === 'linglan' ? '2' : '102');
     const beforeMismatch = captured.length;
@@ -1028,7 +1053,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
       for (const kind of ['lyric', 'album', 'artist']) {
         const page = await native('search', { query: 'native source kinds', kind, limit: 1 });
         assert.equal(page.items[0].title, kind === 'lyric' ? 'Ikun song 1' : 'Ikun ' + kind + ' 1');
-        assert.equal(captured.at(-1).url, ikunOrigin + '/music/search');
+        assert.equal(captured.at(-1).url, ikunOrigin + '/app/search');
       }
       const album = { id: '9', type: 'album' };
       const artist = { id: '8', type: 'artist', title: 'Source artist' };
@@ -1107,7 +1132,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     assert.equal(media.quality, nativeQuality);
     assert.equal(media.url, undefined);
     assert.equal(media.appleMusic.playlistUrl, 'https://cdn.test/audio/' + (sourceName === 'linglan' ? 'alac-first.m3u8' : 'final.m3u8'));
-    assert.equal(media.appleMusic.keyEndpoint, sourceName === 'linglan' ? '/api/music/key' : '/music/key');
+    assert.equal(media.appleMusic.keyEndpoint, sourceName === 'linglan' ? '/api/music/key' : '/app/key');
     const key = await native('media.license', { payload: { ...media.appleMusic, uri: publicUri } });
     assert.deepEqual(key, template);
     assert.equal(JSON.parse(captured.at(-1).body).musicId, '0');

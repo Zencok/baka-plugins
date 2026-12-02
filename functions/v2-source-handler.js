@@ -4,6 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const { generateLinglanAppleSource } = require('./linglan-apple-source');
+const { generateProtectedSessionSource } = require('./protected-session-source');
 
 // Reuse the public V1 wire algorithms at build time, without shipping its host
 // adapters. No request executes while this trusted local generator is loaded.
@@ -12,6 +13,9 @@ const scope = { exports: {}, require: createRequire(original), __dirname: path.d
 vm.runInNewContext(fs.readFileSync(original, 'utf8') + '\nexports.generate = generateRequestHandler;', scope, { filename: original });
 
 function generateSourceHandler(config, platform, key, updateUrl) {
+  if (config.apiType === 'ikun') {
+    return generateProtectedSessionSource(platform, key, updateUrl, config.plugins[platform + '.js']);
+  }
   if (config.apiType === 'query' && config.appleSource === 'linglan' && platform === 'am') {
     return generateLinglanAppleSource(config, key, updateUrl);
   }
