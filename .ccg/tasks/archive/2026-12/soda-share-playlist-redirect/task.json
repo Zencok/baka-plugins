@@ -1,0 +1,10 @@
+{
+  "id": "soda-share-playlist-redirect",
+  "title": "Import Soda playlist short links from share text",
+  "complexity": "M",
+  "risk": "medium",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "Archived after regression and live link verification",
+  "branch": "main"
+}

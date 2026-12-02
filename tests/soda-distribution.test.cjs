@@ -18,7 +18,7 @@ test('Soda is a source-independent V2 provider and never enters V1 configuration
     assert.equal(manifest.id, 'cc.baka.soda');
     assert.equal(manifest.sourceId, 'soda.v1');
     assert.equal(manifest.author, 'BakaMusic');
-    assert.equal(manifest.version, '1.0.9');
+    assert.equal(manifest.version, '1.1.0');
     assert.equal(new URL(manifest.srcUrl).search, '');
     assert.ok(result.headers['Cache-Control'].includes('no-store'));
     assert.doesNotMatch(result.body, /lyra\.mesh|require\(/);

@@ -1,0 +1,1 @@
+Support playlist share text containing https://qishui.douyin.com/s/i4RteHL9/ and a trailing @ mention. Native HTTP already supports maxRedirects0 and response status/Location; verify actual301/302 redirect handling and complete playlist identity resolution. Public and internal sources remain independent; preserve unrelated work.

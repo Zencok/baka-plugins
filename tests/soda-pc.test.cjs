@@ -13,7 +13,7 @@ const fakeSession = 'a'.repeat(32);
 const plain = value => JSON.parse(JSON.stringify(value));
 const reply = body => ({ status: 200, headers: {}, body: JSON.stringify(body) });
 function load(constants = {}) {
-  const context = vm.createContext({ module: { exports: {} }, ...constants });
+  const context = vm.createContext({ module: { exports: {} }, URL, ...constants });
   vm.runInContext(source, context, { filename: 'soda.js' });
   return context.module.exports;
 }
@@ -98,7 +98,7 @@ test('public manifest loads raw and retains independent video/catalog capabiliti
   const plugin = load();
   assert.equal(plugin.manifest.id, 'cc.baka.soda');
   assert.equal(plugin.manifest.sourceId, 'soda.v1');
-  assert.equal(plugin.manifest.version, '1.0.9');
+  assert.equal(plugin.manifest.version, '1.1.0');
   assert.equal(plugin.manifest.author, 'BakaMusic');
   assert.equal(plugin.manifest.srcUrl, '');
   assert.equal(load({ UPDATE_URL: 'https://plugins.example/soda.js' }).manifest.srcUrl, 'https://plugins.example/soda.js');
@@ -247,4 +247,95 @@ test('comments retain Android signing without using PC audio or sharing PC sessi
   assert.equal(result.items[0].replyContext.provider, 'cc.baka.soda');
   assert.equal(result.nextCursor, null);
   assert.ok(fixture.calls.filter(call => call.url.includes('/api/xheaders/sign')).every(call => JSON.parse(call.body).instance === 'soda-8478-android'));
+});
+
+test('playlist share text resolves its final redirect kind through native HTTP adapter', async () => {
+  const input = '歌单｜术曲(老术曲新术曲都有) https://qishui.douyin.com/s/i4RteHL9/ @汽水音乐';
+  const fixture = sdk({ key: fakeKey, sessionid: fakeSession }, request => {
+    assert.equal(request.url, 'https://qishui.douyin.com/s/i4RteHL9/');
+    assert.equal(request.maxRedirects, 0);
+    assert.equal(request.responseType, 'text');
+    assert.equal(request.method, 'GET');
+    assert.deepEqual(Object.keys(request.headers).sort(), ['Accept', 'User-Agent']);
+    return { status: 302, headers: { location: 'https://music.douyin.com/qishui/share/playlist?playlist_id=7651114759458471962&sec_sharer_id=fixture' }, body: '<a>Found</a>' };
+  });
+  const result = await load().handlers.links.resolve({ url: input }, fixture.host);
+  assert.deepEqual(plain(result), { id: '7651114759458471962', type: 'sheet' });
+  assert.equal(fixture.calls.length, 1);
+});
+
+test('share redirects handle relative locations and final track/video kinds', async () => {
+  for (const [target, expected] of [
+    ['/qishui/share/playlist?playlist_id=111', { id: '111', type: 'sheet' }],
+    ['/qishui/share/track?track_id=222', { id: '222', type: 'music' }],
+    ['//music.douyin.com/qishui/share/ugc_video?ugc_video_id=333', { id: '333', type: 'music', is_video: true }],
+  ]) {
+    const fixture = sdk({}, request => ({ status: 302, headers: { Location: fixture.calls.length === 1 ? '../next/' : target }, body: '' }));
+    const result = await load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, fixture.host);
+    assert.deepEqual(plain(result), expected);
+    assert.equal(fixture.calls[1].url, 'https://qishui.douyin.com/s/next/');
+    assert.equal(fixture.calls.length, 2);
+  }
+});
+
+test('share redirect traversal stops on cycles, unsupported destinations, missing locations and hop limit', async () => {
+  for (const location of [
+    '/s/start/', 'https://evil.example/qishui/share/playlist?playlist_id=111',
+    'https://qishui.douyin.com.evil.example/s/next/',
+    'https://user:pass@music.douyin.com/qishui/share/playlist?playlist_id=111',
+    'http://music.douyin.com/qishui/share/playlist?playlist_id=111',
+    'https://music.douyin.com:444/qishui/share/playlist?playlist_id=111', undefined,
+  ]) {
+    const fixture = sdk({}, () => ({ status: 302, headers: { location }, body: '' }));
+    assert.equal(await load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, fixture.host), null);
+    assert.equal(fixture.calls.length, 1);
+  }
+  const fixture = sdk({}, () => ({ status: 302, headers: { location: '/s/hop' + fixture.calls.length + '/' }, body: '' }));
+  assert.equal(await load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, fixture.host), null);
+  assert.equal(fixture.calls.length, 5);
+});
+
+test('share link failures remain visible and numeric/direct links retain their type', async () => {
+  for (const status of [403, 500]) {
+    const fixture = sdk({}, () => ({ status, headers: {}, body: 'error' }));
+    await assert.rejects(load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, fixture.host), /Source HTTP request failed/);
+  }
+  const fixture = sdk({}, () => { throw new Error('must not fetch direct IDs'); });
+  for (const [url, expected] of [
+    ['123', { id: '123', type: 'sheet' }],
+    ['https://music.douyin.com/qishui/share/playlist?playlist_id=111', { id: '111', type: 'sheet' }],
+    ['https://music.douyin.com/qishui/share/track?track_id=222', { id: '222', type: 'music' }],
+  ]) assert.deepEqual(plain(await load().handlers.links.resolve({ url }, fixture.host)), expected);
+  assert.equal(await load().handlers.links.resolve({ url: 'https://evil.example/?playlist_id=111' }, fixture.host), null);
+});
+
+test('share resolver preserves transport errors and treats nonredirect pages as unresolved', async () => {
+  const failed = sdk({}, () => { throw new Error('fixture offline'); });
+  await assert.rejects(load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, failed.host), /fixture offline/);
+  for (const status of [200, 204, 304]) {
+    const fixture = sdk({}, () => ({ status, headers: { location: '/qishui/share/playlist?playlist_id=111' }, body: '' }));
+    assert.equal(await load().handlers.links.resolve({ url: 'https://qishui.douyin.com/s/start/' }, fixture.host), null);
+    assert.equal(fixture.calls.length, 1);
+  }
+});
+
+
+test('share URL extraction keeps userinfo intact for rejection and accepts caption punctuation', async () => {
+  const fixture = sdk({}, () => { throw new Error('unsafe URL must not be fetched'); });
+  assert.equal(await load().handlers.links.resolve({ url: 'https://qishui.douyin.com@evil.example/s/start/' }, fixture.host), null);
+  assert.equal(fixture.calls.length, 0);
+  const share = sdk({}, () => ({ status: 302, headers: { location: 'https://music.douyin.com/qishui/share/playlist?playlist_id=111' }, body: '' }));
+  assert.deepEqual(plain(await load().handlers.links.resolve({ url: '分享：https://qishui.douyin.com/s/start/。 @汽水音乐' }, share.host)), { id: '111', type: 'sheet' });
+  assert.equal(share.calls[0].url, 'https://qishui.douyin.com/s/start/');
+});
+
+
+test('share kind and video flags use route and parameter names, not query values', async () => {
+  const fixture = sdk({}, () => { throw new Error('direct links must not fetch'); });
+  for (const [url, expected] of [
+    ['https://music.douyin.com/qishui/share/playlist?playlist_id=456&ref=ugc_video', { id: '456', type: 'sheet' }],
+    ['https://music.douyin.com/qishui/share/track?track_id=123&ref=playlist', { id: '123', type: 'music' }],
+    ['https://music.douyin.com/qishui/share/ugc_video?ugc_video_id=789', { id: '789', type: 'music', is_video: true }],
+  ]) assert.deepEqual(plain(await load().handlers.links.resolve({ url }, fixture.host)), expected);
+  assert.equal(fixture.calls.length, 0);
 });

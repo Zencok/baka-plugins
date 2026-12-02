@@ -8,7 +8,7 @@ const manifest = {
   sourceId: "soda.v1",
   id: "cc.baka.soda",
   name: "汽水音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
@@ -2090,44 +2090,60 @@ function createProvider(sdk, request) {
     return null;
   }
 
-  async function resolveRedirectId(url, type) {
+  function qishuiShareUrl(value, base) {
     try {
-      const redirectRes = await http.get(url.trim(), {
-        maxRedirects: 0,
-        validateStatus: (status) => status >= 200 && status < 400,
-        headers: QISHUI_WEB_SHARE_HEADERS,
-      });
-      const location = redirectRes.headers && redirectRes.headers.location;
-      if (location) {
-        const redirectedId = extractIdFromUrl(location, type);
-        if (redirectedId) return redirectedId;
-        if (/douyin\.com\/s\//i.test(location) || /qishui\.douyin\.com/i.test(location)) {
-          return resolveRedirectId(location, type);
-        }
+      const url = base ? new URL(value, base) : new URL(value);
+      if (
+        url.protocol !== "https:" || url.username || url.password || url.port ||
+        !["qishui.douyin.com", "music.douyin.com"].includes(url.hostname)
+      ) return null;
+      url.hash = "";
+      return url;
+    } catch { return null; }
+  }
+
+  function qishuiLinkEntity(url, fallbackType) {
+    const type = /(?:\/playlist(?:\/|$)|[?&]playlist_id=)/i.test(url)
+      ? "playlist"
+      : /(?:\/(?:track|ugc_video)(?:\/|$)|[?&](?:track_id|ugc_video_id)=)/i.test(url)
+        ? "track" : fallbackType;
+    const id = extractIdFromUrl(url, type);
+    return id ? {
+      id, type: type === "playlist" ? "sheet" : "music",
+      ...(/(?:\/ugc_video(?:\/|\?|$)|[?&]ugc_video_id=)/i.test(url) ? { is_video: true } : {}),
+    } : null;
+  }
+
+  async function resolveQishuiLink(input, type = "playlist") {
+    if (!input || typeof input !== "string") return null;
+    const text = input.trim();
+    if (/^\d+$/.test(text)) return { id: text, type: type === "playlist" ? "sheet" : "music" };
+    const urls = text.match(/https?:\/\/[^\s<>"'，。！？；（）【】]+/g) || [];
+    for (const candidate of urls) {
+      let current = qishuiShareUrl(candidate);
+      const seen = new Set();
+      for (let hop = 0; current && hop <= 5; hop++) {
+        if (seen.has(current.href)) break;
+        seen.add(current.href);
+        const entity = qishuiLinkEntity(current.href, type);
+        if (entity) return entity;
+        if (hop === 5) break;
+        const response = await http.get(current.href, {
+          maxRedirects: 0,
+          headers: QISHUI_WEB_SHARE_HEADERS,
+        });
+        if (![301, 302, 303, 307, 308].includes(response.status)) break;
+        const location = Object.entries(response.headers).find(([key]) => key.toLowerCase() === "location")?.[1];
+        if (typeof location !== "string" || !location.trim()) break;
+        current = qishuiShareUrl(location, current.href);
       }
-    } catch (error) {}
+    }
     return null;
   }
 
   async function extractQishuiId(input, type = "playlist") {
-    if (!input || typeof input !== "string") return null;
-    const trimmedInput = input.trim();
-    const plainId = (trimmedInput.match(/^(\d+)$/) || [])[1];
-    if (plainId) return plainId;
-    const directId = extractIdFromUrl(trimmedInput, type);
-    if (directId) return directId;
-    const longId = (trimmedInput.match(/\b\d{10,}\b/) || [])[0];
-    if (longId) return longId;
-    const urls = trimmedInput.match(/https?:\/\/[^\s@]+/g) || [];
-    for (const url of urls) {
-      const urlId = extractIdFromUrl(url, type);
-      if (urlId) return urlId;
-      if (/douyin\.com\/s\//i.test(url) || /qishui\.douyin\.com/i.test(url)) {
-        const redirectedId = await resolveRedirectId(url, type);
-        if (redirectedId) return redirectedId;
-      }
-    }
-    return null;
+    const entity = await resolveQishuiLink(input, type);
+    return entity?.id || null;
   }
 
   function playlistSheetItem(sheet, ...totals) {
@@ -3095,13 +3111,7 @@ function createProvider(sdk, request) {
         /playlist|sheet_id/i.test(text) || (/^\d+$/.test(text.trim()) && r.kind !== "music")
           ? "playlist"
           : "track";
-      const id = await extractQishuiId(text, kind);
-      if (!id) return null;
-      return {
-        id: String(id),
-        type: kind === "playlist" ? "sheet" : "music",
-        ...(/ugc_video|ugc_video_id/i.test(text) ? { is_video: true } : {}),
-      };
+      return resolveQishuiLink(text, kind);
     },
   };
 }
