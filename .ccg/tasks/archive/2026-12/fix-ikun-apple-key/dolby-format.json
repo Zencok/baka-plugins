@@ -1,0 +1,18 @@
+{
+  "quality": "dolby",
+  "codecMetadata": "ec-3",
+  "audioGroup": "audio-atmos-2768",
+  "bitrateMetadata": 770,
+  "hls": {
+    "media": true,
+    "sampleAES": true,
+    "byteRanges": true
+  },
+  "initBytes": 1058,
+  "originalFormat": [
+    "ec-3",
+    "ec-3"
+  ],
+  "dec3Present": true,
+  "sampleRate": 48000
+}

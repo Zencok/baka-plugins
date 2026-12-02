@@ -1,0 +1,14 @@
+{
+  "id": "fix-ikun-apple-key",
+  "currentPhase": "completed",
+  "branch": "main",
+  "nextAction": "已完成插件修复，原生 Dolby 支持另行处理",
+  "status": "completed",
+  "risk": "high",
+  "title": "修复 ikun AM 密钥模板并核对其他平台",
+  "domain": "plugins",
+  "complexity": "M",
+  "createdAt": "2026-12-02T00:36:43.3608059Z",
+  "implementationCommit": "01fd4ebfe74a379b6a24012212c0d8af0ba40cd6",
+  "completedAt": "2026-12-02T00:54:42.4031509Z"
+}
