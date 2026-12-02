@@ -1,0 +1,10 @@
+{
+  "id": "soda-song-share-id-playback",
+  "title": "Verify Soda song share text and ID playback",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "currentPhase": "completed",
+  "nextAction": "Archived after validation",
+  "branch": "main"
+}

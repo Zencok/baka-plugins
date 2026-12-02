@@ -8,7 +8,7 @@ const manifest = {
   sourceId: "soda.v1",
   id: "cc.baka.soda",
   name: "汽水音乐",
-  version: "1.1.0",
+  version: "1.1.1",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
@@ -2417,6 +2417,12 @@ function createProvider(sdk, request) {
     if (!musicItem?.id) return null;
     if (musicItem.is_video) throw new Error("请使用视频播放功能");
     try {
+      if (!/^\d+$/.test(String(musicItem.id))) {
+        const resolved = await resolveQishuiLink(String(musicItem.id), "track");
+        if (!resolved || resolved.type !== "music" || resolved.is_video)
+          throw new Error("Invalid audio track link");
+        musicItem = { ...musicItem, id: resolved.id };
+      }
       let lastErrorMessage = "";
       let playUrl = "";
       let playInfo = null;

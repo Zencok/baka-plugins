@@ -1,0 +1,1 @@
+Support song share caption 《すずめ feat.十明》@汽水音乐 https://qishui.douyin.com/s/i4Rt66s2/ and numeric track ID in client play-by-ID flow. Client calls entities.get directly with input as entity.id, then media preparation/resolution; preserve playlist numeric-default semantics and original entity identity. Public/internal isolated.

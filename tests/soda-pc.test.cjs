@@ -98,7 +98,7 @@ test('public manifest loads raw and retains independent video/catalog capabiliti
   const plugin = load();
   assert.equal(plugin.manifest.id, 'cc.baka.soda');
   assert.equal(plugin.manifest.sourceId, 'soda.v1');
-  assert.equal(plugin.manifest.version, '1.1.0');
+  assert.equal(plugin.manifest.version, '1.1.1');
   assert.equal(plugin.manifest.author, 'BakaMusic');
   assert.equal(plugin.manifest.srcUrl, '');
   assert.equal(load({ UPDATE_URL: 'https://plugins.example/soda.js' }).manifest.srcUrl, 'https://plugins.example/soda.js');
@@ -338,4 +338,65 @@ test('share kind and video flags use route and parameter names, not query values
     ['https://music.douyin.com/qishui/share/ugc_video?ugc_video_id=789', { id: '789', type: 'music', is_video: true }],
   ]) assert.deepEqual(plain(await load().handlers.links.resolve({ url }, fixture.host)), expected);
   assert.equal(fixture.calls.length, 0);
+});
+
+for (const inputKind of ['numeric ID', 'song share caption']) {
+  test(`through-ID ${inputKind} hydrates song metadata and prepares/resolves PC audio`, async () => {
+    const songId = '7212881424938960908';
+    const caption = '《すずめ feat.十明》@汽水音乐 https://qishui.douyin.com/s/i4Rt66s2/';
+    const response = pcResponse({ wrapper: false });
+    response.track.id = songId;
+    response.track.name = 'すずめ feat.十明';
+    const fixture = sdk({}, request => {
+      if (request.url === 'https://qishui.douyin.com/s/i4Rt66s2/') {
+        assert.deepEqual(Object.keys(request.headers).sort(), ['Accept', 'User-Agent']);
+        assert.equal(request.maxRedirects, 0);
+        return { status: 302, headers: { location: `https://music.douyin.com/qishui/share/track?track_id=${songId}` }, body: '' };
+      }
+      assert.equal(new URL(request.url).pathname, '/luna/pc/track_v2');
+      assert.equal(JSON.parse(Buffer.from(request.bodyHex, 'hex').toString('utf8')).track_id, songId);
+      return reply(response);
+    });
+    const plugin = load();
+    // Match the client's through-ID path: entities.get receives a music entity directly.
+    const music = await plugin.handlers.entities.get({ entity: { id: inputKind === 'numeric ID' ? songId : caption, type: 'music' } }, fixture.host);
+    assert.equal(music.id, songId);
+    assert.equal(music.type, 'music');
+    assert.equal(music.title, 'すずめ feat.十明');
+    assert.equal(music.artist, 'Fixture artist');
+    assert.equal(music.platform, 'cc.baka.soda');
+    // Metadata merging preserves the user's original identity in the real client.
+    const playable = { ...music, id: inputKind === 'numeric ID' ? songId : caption };
+    const prepared = await plugin.handlers.media.prepare({ entity: playable, quality: '320k' }, fixture.host);
+    assert.equal(prepared.id, playable.id);
+    assert.equal(prepared.raw.id, playable.id);
+    assert.equal(prepared.quality, '320k');
+    const media = await plugin.handlers.media.resolve({ entity: playable, quality: prepared.quality, prepared }, fixture.host);
+    assert.equal(media.url, 'https://media.example/fixture.m4a');
+    assert.equal(media.quality, '320k');
+    const idOnlyMedia = await plugin.handlers.media.resolve({ entity: { id: songId, type: 'music' }, quality: '320k' }, fixture.host);
+    assert.equal(idOnlyMedia.url, media.url);
+    assert.equal(fixture.calls.filter(call => call.url === 'https://qishui.douyin.com/s/i4Rt66s2/').length, inputKind === 'numeric ID' ? 0 : 2);
+  });
+}
+
+test('exact song share caption resolves as music and explicit numeric song kind keeps playlist default', async () => {
+  const fixture = sdk({}, () => ({ status: 302, headers: { location: 'https://music.douyin.com/qishui/share/track?track_id=7212881424938960908' }, body: '' }));
+  const plugin = load();
+  assert.deepEqual(plain(await plugin.handlers.links.resolve({ url: '《すずめ feat.十明》@汽水音乐 https://qishui.douyin.com/s/i4Rt66s2/' }, fixture.host)), { id: '7212881424938960908', type: 'music' });
+  assert.deepEqual(plain(await plugin.handlers.links.resolve({ url: '7212881424938960908', kind: 'music' }, fixture.host)), { id: '7212881424938960908', type: 'music' });
+  assert.deepEqual(plain(await plugin.handlers.links.resolve({ url: '7212881424938960908' }, fixture.host)), { id: '7212881424938960908', type: 'sheet' });
+});
+
+
+test('through-ID audio rejects playlist/video share identities before sending a track request', async () => {
+  for (const target of [
+    'https://music.douyin.com/qishui/share/playlist?playlist_id=123',
+    'https://music.douyin.com/qishui/share/ugc_video?ugc_video_id=123',
+  ]) {
+    const fixture = sdk({}, () => ({ status: 302, headers: { location: target }, body: '' }));
+    await assert.rejects(load().handlers.media.resolve({ entity: { id: 'https://qishui.douyin.com/s/shared/', type: 'music' }, quality: '320k' }, fixture.host), /Audio source unavailable/);
+    assert.equal(fixture.calls.length, 1);
+    assert.equal(fixture.calls[0].url, 'https://qishui.douyin.com/s/shared/');
+  }
 });

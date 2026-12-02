@@ -1845,7 +1845,7 @@
             { name: '酷我音乐', file: 'kw.js', version: '1.3.2', emoji: '🎵', requiresKey: true },
             { name: '咪咕音乐', file: 'mg.js', version: '1.3.8', emoji: '🎧', requiresKey: false },
             { name: 'Bilibili', file: 'bilibili.js', version: '2.1.5', emoji: '📺', requiresKey: false },
-            { name: '汽水音乐', file: 'soda.js', version: '1.1.0', emoji: '🥤', requiresKey: false, v2Only: true },
+            { name: '汽水音乐', file: 'soda.js', version: '1.1.1', emoji: '🥤', requiresKey: false, v2Only: true },
         ];
 
         // 音源 → 支持的音源插件 (免密插件始终包含)
@@ -2167,7 +2167,7 @@
                 card.innerHTML = `
                     <div class="plugin-icon-circle" aria-hidden="true">${plugin.emoji}</div>
                     <div class="plugin-name">${plugin.name}</div>
-                    <div class="plugin-version">v${v2 ? (plugin.file === 'soda.js' ? '1.1.0' : plugin.file === 'kg.js' ? '1.1.1' : plugin.file === 'kw.js' ? '1.1.5' : plugin.file === 'mg.js' ? '1.0.7' : plugin.file === 'wy.js' ? '1.0.8' : plugin.file === 'am.js' ? '1.0.4' : plugin.file === 'qq.js' ? '1.0.8' : '1.0.5') : plugin.version}</div>
+                    <div class="plugin-version">v${v2 ? (plugin.file === 'soda.js' ? '1.1.1' : plugin.file === 'kg.js' ? '1.1.1' : plugin.file === 'kw.js' ? '1.1.5' : plugin.file === 'mg.js' ? '1.0.7' : plugin.file === 'wy.js' ? '1.0.8' : plugin.file === 'am.js' ? '1.0.4' : plugin.file === 'qq.js' ? '1.0.8' : '1.0.5') : plugin.version}</div>
                     <div class="plugin-badge ${plugin.requiresKey ? '' : 'free'}">${plugin.requiresKey ? '' : 'Free'}</div>
                     <button class="plugin-copy-btn">复制</button>
                     <div class="plugin-url-detail"></div>
