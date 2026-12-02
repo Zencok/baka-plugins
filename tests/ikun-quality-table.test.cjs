@@ -12,11 +12,11 @@ const qualities = {
   qq: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
   kg: ['128k', '320k', 'flac', 'hires', 'master'],
   kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
-  am: ['320k', 'flac', 'hires'],
+  am: ['320k', 'flac', 'hires', 'dolby'],
 };
 const labels = {
   '128k': '128K', '320k': '320K', flac: 'FLAC', hires: 'Hi-Res',
-  atmos: 'Atmos', atmos_plus: 'Atmos 2.0', master: 'Master',
+  dolby: 'Dolby', atmos: 'Atmos', atmos_plus: 'Atmos 2.0', master: 'Master',
 };
 
 function element(tagName = 'div') {

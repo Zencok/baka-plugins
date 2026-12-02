@@ -20,7 +20,7 @@ const card = 'fixture-linglan-$&-card&only';
 const qualities = ['128k', '320k', 'flac', 'flac24bit', 'hires'];
 const serviceOrigin = new URL(SOURCE_CONFIG.linglan.url).origin;
 const ikunOrigin = new URL(SOURCE_CONFIG.ikun.url).origin;
-const ikunQualities = ['320k', 'flac', 'hires'];
+const ikunQualities = ['320k', 'flac', 'hires', 'dolby'];
 const publicUri = 'skd://itunes.apple.com/P000000000/s1/e1';
 const trackUri = 'skd://itunes.apple.com/P123/s1/e1';
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -379,7 +379,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
     const am = JSON.parse(response.body).plugins.find(item => /Apple Music/.test(item.name));
     assert.equal(Boolean(am), version === 2);
     if (am) {
-      assert.equal(am.version, '1.0.3');
+      assert.equal(am.version, '1.0.4');
       assert.equal(new URL(am.url).searchParams.get('key'), card);
     }
   }
@@ -404,7 +404,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
 test('Both AM sources declare and execute official suggestions independently of the injected source callbacks', async () => {
   for (const source of ['linglan', 'ikun']) {
     const plugin = loadSource(await generated(source), catalogFixture());
-    assert.equal(plugin.manifest.version, '1.0.3');
+    assert.equal(plugin.manifest.version, '1.0.4');
     assert.deepEqual(Array.from(plugin.manifest.supportedQualities), source === 'linglan' ? qualities : ikunQualities);
     assert.deepEqual(Array.from(plugin.manifest.supportedSearchType), source === 'linglan'
       ? ['music', 'lyric'] : ['music', 'album', 'artist', 'lyric']);
@@ -992,7 +992,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     fs.writeFileSync(actual, source);
     const inspected = JSON.parse((await run(probe, [actual], { timeout: 20000 })).stdout.trim());
     assert.equal(inspected.providerId, 'cc.baka.am');
-    assert.equal(inspected.version, '1.0.3');
+    assert.equal(inspected.version, '1.0.4');
     assert.equal(inspected.lean, true);
     // Inspect the exact shipped file above. For behavior below, remap HTTP transport
     // destinations only; production origin checks still receive original HTTPS URLs.

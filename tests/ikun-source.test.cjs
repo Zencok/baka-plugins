@@ -21,7 +21,7 @@ const qualities = {
   qq: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
   kg: ['128k', '320k', 'flac', 'hires', 'master'],
   kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
-  am: ['320k', 'flac', 'hires'],
+  am: ['320k', 'flac', 'hires', 'dolby'],
 };
 const baseHash = 'ABCDEF0123456789ABCDEF0123456789';
 const itemFor = platform => platform === 'qq'
@@ -289,8 +289,8 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     const f = await mediaProvider(version, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture.m3u8',
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
-      ? { am: '0.1.1', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
-      : { am: '1.0.3', wy: '1.0.8', qq: '1.0.8', kg: '1.1.1', kw: '1.1.5' };
+      ? { am: '0.1.2', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
+      : { am: '1.0.4', wy: '1.0.8', qq: '1.0.8', kg: '1.1.1', kw: '1.1.5' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
@@ -329,6 +329,37 @@ for (const version of [1, 2]) test(`Apple V${version}: catalog and native key AP
   }
   assert.equal(f.calls[1].body.musicId, '0');
 });
+
+for (const version of [1, 2]) for (const keyEndpoint of ['/app/key', 'https://c.wwwweb.top/app/key']) for (const quality of ['flac', 'dolby']) {
+  test(`Apple V${version} ${quality}: returned ${keyEndpoint} survives media resolution and native license callback`, async () => {
+    const template = { ctx: 'fixture-context', state: 'fixture-state', rdx: '12' };
+    const codec = quality === 'dolby' ? 'ec-3' : 'alac';
+    const audioGroup = quality === 'dolby' ? 'audio-atmos-2768' : 'lossless';
+    const f = await mediaProvider(version, 'am', async call => call.url.endsWith('/app/getUrl')
+      ? { code: 200, url: 'https://audio.example.test/fixture.m3u8', adamId: '123', codec, audioGroup, keyEndpoint }
+      : { code: 200, data: template });
+    const media = await f.resolve({ id: '123' }, quality);
+    assertMediaCall(f.calls[0], 'am', quality);
+    assert.equal(media.quality, quality);
+    assert.equal(media.appleMusic.codec, codec);
+    assert.equal(media.appleMusic.audioGroup, audioGroup);
+    assert.equal(media.appleMusic.keyEndpoint, '/app/key');
+    const license = payload => version === 1
+      ? f.plugin.getAppleMusicKey(payload)
+      : f.plugin.handlers.media.license({ payload }, f.sdk);
+    for (const [uri, musicId] of [['skd://itunes.apple.com/P000000000/s1/e1', '0'], ['skd://itunes.apple.com/P123/s1/e1', '123']]) {
+      assert.deepEqual(plain(await license({ ...media.appleMusic, uri })), template);
+      const call = f.calls.at(-1);
+      assert.equal(call.url, 'https://c.wwwweb.top/app/key');
+      assert.equal(call.config.headers['X-API-Key'], key);
+      assert.deepEqual(call.body, { source: 'am', musicId, uri });
+    }
+    for (const invalid of ['https://foreign.test/app/key', '//foreign.test/app/key', '/app/../key', '/app/key?token=x', '/app/key#x', '/app/other', '/app//key', '/app/key/']) {
+      await assert.rejects(license({ adamId: '123', uri: 'skd://itunes.apple.com/P123/s1/e1', keyEndpoint: invalid }));
+    }
+    assert.equal(f.calls.length, 3);
+  });
+}
 
 test('V1 Kugou template preserves its legacy quality hash and passes original item context', async () => {
   const f = await mediaProvider(1, 'kg', async () => ({ code: 200, url: 'https://audio.example.test/fixture' }));

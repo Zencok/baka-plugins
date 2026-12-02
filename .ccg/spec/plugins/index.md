@@ -113,3 +113,8 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 - Soda audio resolves exclusively through signed PC `track_v2`. Reject preview/malformed/error responses without switching to Android media, SEO audio or UGC video. Separate comments signing and video operations keep their own contracts.
 - Client `key`/`sessionid` override deployment defaults, which override built-in defaults. Keep PC cookies on PC requests and signing keys on the signer; neither belongs in update URLs or logs. Invalid explicit overrides must not silently switch accounts.
 - QuickJS provider fixtures must run without browser globals or timers. Keep retries bounded without introducing unsupported `setTimeout`.
+
+## Maintenance scope
+
+- Future plugin features and fixes target V2 only; V1 stays frozen unless the user explicitly requests a V1 exception. Keep the existing V1 distribution available.
+- Apple key endpoint validation must admit the observed same-source `/app/key` route as well as legacy `/music/*` routes. Never accept a foreign origin, URL query/fragment, path traversal or arbitrary `/app/*` route. Preserve the default legacy path when no endpoint is supplied.

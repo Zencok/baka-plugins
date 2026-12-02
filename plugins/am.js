@@ -4,7 +4,7 @@
 // HLS parsing, Temari and audio decoding belong to Rust.
 const axios_1 = require("axios");
 const AM_PAGE_SIZE = 20;
-const AM_QUALITIES = ["320k", "flac", "hires"];
+const AM_QUALITIES = ["320k", "flac", "hires", "dolby"];
 const AM_PUBLIC_KEY = "skd://itunes.apple.com/P000000000/s1/e1";
 
 function amText(value) { return typeof value === "string" ? value : ""; }
@@ -89,7 +89,7 @@ function amKeyEndpoint(value) {
     const origin = API_URL.replace(/\/$/, "");
     if (path.startsWith(origin + "/")) path = path.slice(origin.length);
     // Credentials may only go to this source's API, never to a playlist key URI.
-    if (!/^\/music\/[a-zA-Z0-9/_-]+$/.test(path) || path.includes("//")) {
+    if ((path !== "/app/key" && !/^\/music\/[a-zA-Z0-9/_-]+$/.test(path)) || path.includes("//")) {
         throw new Error("Apple Music：解密接口地址无效");
     }
     return path;
@@ -97,13 +97,13 @@ function amKeyEndpoint(value) {
 
 module.exports = {
     platform: "Apple Music",
-    version: "0.1.1",
+    version: "0.1.2",
     author: "BakaMusic",
     srcUrl: UPDATE_URL,
     description: "Apple Music 音源",
     primaryKey: ["id"],
     supportedSearchType: ["music", "album", "artist", "lyric"],
-    supportedQualities: ["320k", "flac", "hires"],
+    supportedQualities: ["320k", "flac", "hires", "dolby"],
 
     async search(query, page = 1, type = "music") {
         const kinds = { music: "song", lyric: "song", album: "album", artist: "artist" };

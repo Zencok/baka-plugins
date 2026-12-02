@@ -64,7 +64,7 @@ const SOURCE_CONFIG = {
     apiType: 'ikun',
     // 使用本项目音质名；仅网易云的 atmos / atmos_plus 与坤音音质名互换。
     plugins: {
-      'am.js':  ['320k', 'flac', 'hires'],
+      'am.js':  ['320k', 'flac', 'hires', 'dolby'],
       'wy.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master'],
       'qq.js':  ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
       'kg.js':  ['128k', '320k', 'flac', 'hires', 'master'],

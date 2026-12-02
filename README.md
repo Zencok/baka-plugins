@@ -10,6 +10,8 @@
 
 在[订阅页面](https://music.cwo.cc.cd/)选择客户端支持的版本。V1 和 V2 的订阅地址不同，请勿混用；页面默认生成 V2 链接。
 
+V1 已停止维护，不再接收功能更新和问题修复。后续更新仅面向 V2，建议使用 V2 订阅。
+
 | 版本 | 订阅地址 | 单插件地址示例 |
 | --- | --- | --- |
 | V1 | `/api/subscription.json` | `/plugins/qq.js` |
@@ -36,7 +38,7 @@ https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
 
 | 平台 | V1 | V2 | 使用说明 |
 | --- | --- | --- | --- |
-| Apple Music | `0.1.1` | `1.0.3` | 按来源选择；播放需要客户端支持 |
+| Apple Music | `0.1.2` | `1.0.4` | 按来源选择；播放需要客户端支持 |
 | 网易云音乐 | `1.2.3` | `1.0.8` | 需选择来源；支持歌单广场与每日推荐 |
 | QQ 音乐 | `1.3.8` | `1.0.8` | 需选择来源；支持歌曲推荐 |
 | 酷狗音乐 | `1.4.3` | `1.1.1` | 需选择来源；支持歌曲推荐和 V2 听歌识曲 |
@@ -79,7 +81,7 @@ https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
 | 网易云 | 标准、高品质、无损、Hi-Res、空间音频 Atmos／Plus、母带 |
 | QQ / 酷我 | 标准、高品质、无损、Hi-Res、空间音频 Atmos、母带 |
 | 酷狗 | 标准、高品质、无损、Hi-Res、母带 |
-| Apple Music | 高品质、无损、Hi-Res |
+| Apple Music | 高品质、无损、Hi-Res、Dolby（需歌曲可用及客户端支持） |
 
 具体可用音质以歌曲、音源权限和客户端显示为准。
 

@@ -41,7 +41,7 @@ test('am is available only in ikun subscriptions and generates valid code', asyn
             assert.equal(url.pathname, '/plugins/am.js');
             assert.equal(url.searchParams.get('source'), 'ikun');
             assert.equal(url.searchParams.get('key'), 'fixture-key');
-            assert.equal(plugin.version, '0.1.1');
+            assert.equal(plugin.version, '0.1.2');
         }
     }
     const response = await handler({ httpMethod: 'GET', path: '/plugins/am.js',

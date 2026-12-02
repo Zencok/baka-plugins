@@ -9,13 +9,13 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.3",
+  version: "1.0.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   description: "Apple Music 音源",
   primaryKey: ["id"],
   supportedSearchType: ["music", "album", "artist", "lyric"],
-  supportedQualities: ["320k", "flac", "hires"],
+  supportedQualities: ["320k", "flac", "hires", "dolby"],
   capabilities: [
     "search",
     "collections.get",
@@ -639,7 +639,7 @@ function operations(sdk) {
   // Generic Apple Music adapter. Provider HTTP functions are injected at distribution.
   // HLS parsing, Temari and audio decoding belong to Rust.
   const AM_PAGE_SIZE = 20;
-  const AM_QUALITIES = ["320k", "flac", "hires"];
+  const AM_QUALITIES = ["320k", "flac", "hires", "dolby"];
   const AM_PUBLIC_KEY = "skd://itunes.apple.com/P000000000/s1/e1";
 
   function amText(value) {
@@ -754,7 +754,7 @@ function operations(sdk) {
     const origin = typeof API_URL === "string" ? API_URL.replace(/\/$/, "") : "";
     if (path.startsWith(origin + "/")) path = path.slice(origin.length);
     // Credentials may only go to this source's API, never to a playlist key URI.
-    if (!/^\/music\/[a-zA-Z0-9/_-]+$/.test(path) || path.includes("//")) {
+    if ((path !== "/app/key" && !/^\/music\/[a-zA-Z0-9/_-]+$/.test(path)) || path.includes("//")) {
       throw new Error("Apple Music：解密接口地址无效");
     }
     return path;
