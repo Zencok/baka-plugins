@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const { handler } = require('../functions/plugin');
-const subscription = require('../functions/subscription');
+const { handler } = require('../v1/functions/plugin');
+const subscription = require('../v1/functions/subscription');
 
 async function load(post, key = 'fixture-key') {
     const response = await handler({ httpMethod: 'GET', path: '/plugins/am.js',
@@ -19,7 +19,7 @@ async function load(post, key = 'fixture-key') {
 const plain = value => JSON.parse(JSON.stringify(value));
 
 test('template stays provider neutral and accepts a different injected adapter', async () => {
-    const template = fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8');
+    const template = fs.readFileSync(path.join(__dirname, '../v1/plugins/am.js'), 'utf8');
     assert.doesNotMatch(template, /ikun|wwwweb|authst/i);
     const sandbox = { module: { exports: {} }, require: () => ({}), Date,
         API_URL: 'https://other-provider.example', UPDATE_URL: 'https://plugins.example/am.js',
@@ -38,7 +38,7 @@ test('am is available only in ikun subscriptions and generates valid code', asyn
         assert.equal(Boolean(plugin), source === 'ikun');
         if (plugin) {
             const url = new URL(plugin.url);
-            assert.equal(url.pathname, '/plugins/am.js');
+            assert.equal(url.pathname, '/v1/plugins/am.js');
             assert.equal(url.searchParams.get('source'), 'ikun');
             assert.equal(url.searchParams.get('key'), 'fixture-key');
             assert.equal(plugin.version, '0.1.2');

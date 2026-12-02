@@ -9,7 +9,7 @@ const { SOURCE_CONFIG } = require("../functions/source-config");
 
 function load(id) {
   let source = fs.readFileSync(
-    path.join(__dirname, "../plugins/v2", id + ".js"),
+    path.join(__dirname, "../plugins", id + ".js"),
     "utf8",
   );
   if (id === "am") {
@@ -255,7 +255,7 @@ for (const id of ["am", "wy", "qq", "kg", "kw", "mg", "bilibili"]) {
     // Supply a deterministic upstream page while exercising the real public
     // handler wrapper and pager, without depending on unrelated service formats.
     let source = fs.readFileSync(
-      path.join(__dirname, "../plugins/v2", id + ".js"),
+      path.join(__dirname, "../plugins", id + ".js"),
       "utf8",
     );
     source = source.replace(

@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 
 function load() {
   const scope = { module: { exports: {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/v2/kw.js'), 'utf8'), scope);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/kw.js'), 'utf8'), scope);
   return scope.module.exports;
 }
 function fixture() {

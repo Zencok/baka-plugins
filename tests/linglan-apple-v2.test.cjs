@@ -9,9 +9,9 @@ const http = require('node:http');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
-const v1 = require('../functions/plugin');
+const v1 = require('../v1/functions/plugin');
 const v2 = require('../functions/v2-plugin');
-const subscription1 = require('../functions/subscription');
+const subscription1 = require('../v1/functions/subscription');
 const subscription2 = require('../functions/v2-subscription');
 const { SOURCE_CONFIG } = require('../functions/source-config');
 
@@ -90,7 +90,7 @@ function loadSource(source, respond, settings = {}) {
 }
 
 function directTemplate(respond) {
-  const templateSource = fs.readFileSync(path.join(__dirname, '../plugins/v2/am.js'), 'utf8');
+  const templateSource = fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8');
   // No production source generator, source origin or card participates in this load.
   // Only the small callback contract is supplied; public HTTP and HLS remain in the template.
   const callbacks = `function createAppleMusicSourceCallbacks() {
@@ -311,7 +311,7 @@ async function enumerate(plugin, capability, request) {
 }
 
 test('Apple official catalog and HLS implementation live in the checked-in template while Linglan owns source requests', () => {
-  const templateSource = fs.readFileSync(path.join(__dirname, '../plugins/v2/am.js'), 'utf8');
+  const templateSource = fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8');
   const distributionSource = fs.readFileSync(path.join(__dirname, '../functions/linglan-apple-source.js'), 'utf8');
   assert.match(templateSource, /function configureAppleMusicDirectProvider\(/);
   for (const literal of ['https://music.apple.com', 'https://amp-api.music.apple.com',

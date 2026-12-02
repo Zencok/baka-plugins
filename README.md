@@ -10,17 +10,17 @@
 
 在[订阅页面](https://music.cwo.cc.cd/)选择客户端支持的版本。V1 和 V2 的订阅地址不同，请勿混用；页面默认生成 V2 链接。
 
-V1 已停止维护，不再接收功能更新和问题修复。后续更新仅面向 V2，建议使用 V2 订阅。
+V2 是当前维护版本，使用根路径分发。V1 已归档至 `v1/`，停止功能更新和问题修复；旧客户端请使用带 `/v1/` 的地址。
 
 | 版本 | 订阅地址 | 单插件地址示例 |
 | --- | --- | --- |
-| V1 | `/api/subscription.json` | `/plugins/qq.js` |
-| V2 | `/api/v2/subscription` | `/v2/plugins/qq.js` |
+| V2（推荐） | `/api/subscription` | `/plugins/qq.js` |
+| V1（归档） | `/v1/api/subscription.json` | `/v1/plugins/qq.js` |
 
-V2 订阅也支持 `/api/v2/subscription.json`。V2 的 Key 和 source 参数不需要添加 `.json`。例如：
+V2 订阅也支持 `/api/subscription.json`；原有 `/api/v2/subscription`、`/api/v2/subscription.json` 和 `/v2/plugins/` 地址保留为 V2 别名。生产分发使用 HTTPS，V2 的 Key 和 source 参数不需要添加 `.json`。例如：
 
 ```text
-https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
+https://music.cwo.cc.cd/api/subscription?source=ikun&key=YOUR_KEY
 ```
 
 支持评论的平台可查看最热／最新评论和回复。酷狗、QQ、酷我和 Bilibili 支持接口提供的评论图片；图片显示与预览需要客户端支持。Apple Music 不提供评论功能。
@@ -101,16 +101,16 @@ https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KEY
 
 | 音源 | 订阅链接 |
 |---|---|
-| 全豆要 | https://music.cwo.cc.cd/api/v2/subscription?source=quandouyao |
-| 次合代 | https://music.cwo.cc.cd/api/v2/subscription?source=cihedai |
-| 星海 | https://music.cwo.cc.cd/api/v2/subscription?source=xinghai |
+| 全豆要 | https://music.cwo.cc.cd/api/subscription?source=quandouyao |
+| 次合代 | https://music.cwo.cc.cd/api/subscription?source=cihedai |
+| 星海 | https://music.cwo.cc.cd/api/subscription?source=xinghai |
 
 ### 需要 Key 的订阅
 
 ```text
-https://music.cwo.cc.cd/api/v2/subscription?source=ikun&key=YOUR_KUNYIN_CARD
-https://music.cwo.cc.cd/api/v2/subscription?source=linglan&key=YOUR_KEY
-https://music.cwo.cc.cd/api/v2/subscription?source=oi&key=YOUR_OI_SALT
+https://music.cwo.cc.cd/api/subscription?source=ikun&key=YOUR_KUNYIN_CARD
+https://music.cwo.cc.cd/api/subscription?source=linglan&key=YOUR_KEY
+https://music.cwo.cc.cd/api/subscription?source=oi&key=YOUR_OI_SALT
 ```
 
 将 `YOUR_KUNYIN_CARD` 替换为坤音卡密，`YOUR_KEY` 替换为对应音源的 Key，`YOUR_OI_SALT` 替换为 OI 签名盐。Key 包含特殊字符时，请使用订阅页面生成链接。
@@ -119,15 +119,15 @@ https://music.cwo.cc.cd/api/v2/subscription?source=oi&key=YOUR_OI_SALT
 
 | 平台 | 免密导入链接 |
 |---|---|
-| 咪咕音乐 | https://music.cwo.cc.cd/v2/plugins/mg.js |
-| Bilibili | https://music.cwo.cc.cd/v2/plugins/bilibili.js |
-| 汽水音乐（仅 V2） | https://music.cwo.cc.cd/v2/plugins/soda.js |
+| 咪咕音乐 | https://music.cwo.cc.cd/plugins/mg.js |
+| Bilibili | https://music.cwo.cc.cd/plugins/bilibili.js |
+| 汽水音乐（仅 V2） | https://music.cwo.cc.cd/plugins/soda.js |
 
 其他平台需指定音源，例如网易云：
 
 ```text
-https://music.cwo.cc.cd/v2/plugins/wy.js?source=cihedai
-https://music.cwo.cc.cd/v2/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
+https://music.cwo.cc.cd/plugins/wy.js?source=cihedai
+https://music.cwo.cc.cd/plugins/wy.js?source=ikun&key=YOUR_KUNYIN_CARD
 ```
 
 将 `wy.js` 换成 `qq.js`、`kg.js` 或 `kw.js`，即可导入对应平台。Apple Music 使用 `am.js`；V2 可选择 ikun 或聆澜，V1 仅支持 ikun。单插件链接无需追加 `.json`。
@@ -177,7 +177,7 @@ npm start
 
 汽水音乐可在插件环境变量中设置 `key` 和 `sessionid`，覆盖默认配置；`sessionid` 使用 PC 登录会话。自行部署时也可通过服务环境变量 `SODA_KEY`、`SODA_SESSIONID` 设置默认值，插件内配置优先。请勿将自己的会话填入公开文档或分享链接。
 
-打开 `http://localhost:3000`，无需构建。可通过 `PORT` 修改端口，通过 `BASE_URL` 设置订阅与更新链接使用的服务地址。
+打开 `http://localhost:3000`，无需构建。可通过 `PORT` 修改端口，通过 `BASE_URL` 设置订阅与更新链接使用的服务地址；公开部署应配置完整的 HTTPS 地址，例如 `https://plugins.example.com`。本机开发可使用 HTTP。
 
 项目包含 Vercel 和 Netlify 部署配置，均提供 V1/V2 订阅与插件地址。音源配置见 [functions/source-config.js](./functions/source-config.js)。需要开发插件时，请参阅[插件开发指南与 Skill](https://github.com/Zencok/baka-plugin-dev)。
 

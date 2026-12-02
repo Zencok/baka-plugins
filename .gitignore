@@ -48,3 +48,5 @@ tools/
 *.md
 !README.md
 !readme.md
+!plugins/ATTRIBUTION.md
+!plugins/DESIGN.md

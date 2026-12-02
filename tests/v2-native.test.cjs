@@ -66,7 +66,7 @@ test('public providers load and paginate through the actual QuickJS HTTP SDK', {
     const endpoint = `http://127.0.0.1:${server.address().port}/qq`;
     const paths = {};
     for (const platform of ['am', 'wy', 'qq', 'kg', 'kw', 'mg', 'bilibili']) {
-      const source = fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8')
+      const source = fs.readFileSync(path.join(__dirname, '../plugins', platform + '.js'), 'utf8')
         .replace('// {{REQUEST_HANDLER}}', 'const UPDATE_URL = "";')
         .replaceAll('https://u.y.qq.com/cgi-bin/musicu.fcg', endpoint);
       paths[platform] = path.join(directory, platform + '.js');

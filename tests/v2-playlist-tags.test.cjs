@@ -76,7 +76,7 @@ function legacyTags(id) {
 }
 
 function provider(id, overrides = {}) {
-  let source = fs.readFileSync(path.join(root, "plugins/v2", id + ".js"), "utf8");
+  let source = fs.readFileSync(path.join(root, "plugins", id + ".js"), "utf8");
   const assignments = Object.keys(overrides).map((name) => `${name} = overrides.${name};`).join("\n");
   source = source.replace(/return \{\s*search,/, assignments + "\nreturn { search,");
   if (id === "wy") source = source.replace(/return \{\s*search,/, "getParamsAndEnc = () => ({});\nreturn { search,");
@@ -189,10 +189,10 @@ test("pin-only and empty categories terminate in one page without losing pin met
 
 test("draft paging helper and maintained providers share the tag adapter without changing chart flattening", () => {
   // Git may check out the template and provider files with different line endings.
-  const template = fs.readFileSync(path.join(root, "plugins/v2/paging.txt"), "utf8").replace(/\r\n/g, "\n");
+  const template = fs.readFileSync(path.join(root, "plugins/paging.txt"), "utf8").replace(/\r\n/g, "\n");
   const helper = template.slice(template.indexOf("function tagResult("), template.indexOf("function dailyResult("));
   for (const id of ids) {
-    const source = fs.readFileSync(path.join(root, "plugins/v2", id + ".js"), "utf8").replace(/\r\n/g, "\n");
+    const source = fs.readFileSync(path.join(root, "plugins", id + ".js"), "utf8").replace(/\r\n/g, "\n");
     assert.ok(source.includes(helper), id);
     assert.match(source, /charts: async \(request, sdk\) => sliceResult/);
     assert.match(source, /playlistTags: async \(request, sdk\) => tagResult/);
@@ -210,7 +210,7 @@ test("native QuickJS preserves tag pins, typed IDs and filters through the V2 ho
   try {
     for (const id of ids) {
       const file = path.join(directory, id + ".js");
-      let source = fs.readFileSync(path.join(root, "plugins/v2", id + ".js"), "utf8");
+      let source = fs.readFileSync(path.join(root, "plugins", id + ".js"), "utf8");
       source = source.replace(/return \{\s*search,/, `getRecommendSheetTags = async () => (${JSON.stringify(input)});\ngetRecommendSheetsByTag = async (tag) => ({isEnd:true,data:[tag]});\nreturn { search,`);
       fs.writeFileSync(file, source);
       const requestFile = path.join(directory, "request.json");

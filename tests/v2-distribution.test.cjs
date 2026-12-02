@@ -8,8 +8,8 @@ const plugin = require('../functions/v2-plugin');
 const subscription = require('../functions/v2-subscription');
 
 test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async () => {
-  const v1Plugin = require('../functions/plugin');
-  const v1Subscription = require('../functions/subscription');
+  const v1Plugin = require('../v1/functions/plugin');
+  const v1Subscription = require('../v1/functions/subscription');
   const previous = { BASE_URL: process.env.BASE_URL, URL: process.env.URL };
   const query = { source: 'ikun', key: 'sample&key' };
   try {
@@ -20,6 +20,10 @@ test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async 
       [undefined, undefined, undefined, 'https://music.cwo.cc.cd'],
       ['', '', 'https://deployment.example', 'https://deployment.example'],
       [null, 'https://configured.example', undefined, 'https://configured.example'],
+      ['http://request.example/prefix/', undefined, undefined, 'https://request.example/prefix'],
+      [undefined, 'http://configured.example/', undefined, 'https://configured.example'],
+      ['http://localhost:3000/', undefined, undefined, 'http://localhost:3000'],
+      ['http://127.0.0.1:3000/', undefined, undefined, 'http://127.0.0.1:3000'],
     ]) {
       for (const [name, value] of Object.entries({ BASE_URL: configured, URL: deployment })) {
         if (value === undefined) delete process.env[name];
@@ -28,8 +32,8 @@ test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async 
       const event = { httpMethod: 'GET', headers: {}, queryStringParameters: query };
       if (baseUrl !== undefined) event.baseUrl = baseUrl;
       for (const [sub, provider, prefix] of [
-        [v1Subscription, v1Plugin, '/plugins/'],
-        [subscription, plugin, '/v2/plugins/'],
+        [v1Subscription, v1Plugin, '/v1/plugins/'],
+        [subscription, plugin, '/plugins/'],
       ]) {
         const response = await sub.handler(event);
         assert.equal(response.statusCode, 200, response.body);
@@ -66,6 +70,14 @@ test('Netlify routes force dynamic V2 responses and package runtime-read depende
     ['/api/v2/subscription', '/.netlify/functions/v2-subscription'],
     ['/api/v2/subscription.json', '/.netlify/functions/v2-subscription'],
     ['/v2/plugins/:plugin', '/.netlify/functions/v2-plugin?plugin=:plugin'],
+    ['/api/subscription', '/.netlify/functions/subscription'],
+    ['/api/subscription.json', '/.netlify/functions/subscription'],
+    ['/plugins/:plugin', '/.netlify/functions/plugin?plugin=:plugin'],
+    ['/plugin/:plugin', '/.netlify/functions/plugin?plugin=:plugin'],
+    ['/v1/api/subscription', '/.netlify/functions/v1-subscription'],
+    ['/v1/api/subscription.json', '/.netlify/functions/v1-subscription'],
+    ['/v1/plugins/:plugin', '/.netlify/functions/v1-plugin?plugin=:plugin'],
+    ['/v1/plugin/:plugin', '/.netlify/functions/v1-plugin?plugin=:plugin'],
   ]) {
     const rule = redirects.find(value => value.includes('from = "' + from + '"'));
     assert.ok(rule, from);
@@ -74,7 +86,7 @@ test('Netlify routes force dynamic V2 responses and package runtime-read depende
     assert.match(rule, /force\s*=\s*true/);
   }
   assert.match(config, /node_bundler\s*=\s*"zisi"/);
-  assert.match(config, /included_files\s*=\s*\["plugins\/\*\*",\s*"functions\/\*\*"\]/);
+  assert.match(config, /included_files\s*=\s*\["plugins\/\*\*",\s*"functions\/\*\*",\s*"v1\/\*\*"\]/);
 });
 
 test('credential-specific V2 documents forbid shared caching and source transformation', async () => {

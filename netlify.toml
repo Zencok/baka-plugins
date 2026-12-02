@@ -4,7 +4,7 @@
 
 [functions]
   node_bundler = "zisi"
-  included_files = ["plugins/**", "functions/**"]
+  included_files = ["plugins/**", "functions/**", "v1/**"]
 
 # V2 APIs generate source/key-specific responses; never serve raw templates.
 [[redirects]]
@@ -27,14 +27,45 @@
 
 # Subscription API
 [[redirects]]
+  from = "/api/subscription"
+  to = "/.netlify/functions/subscription"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/subscription.json"
   to = "/.netlify/functions/subscription"
   status = 200
+  force = true
 
 # Plugin download (/plugins/:plugin and /plugin/:plugin)
 [[redirects]]
   from = "/plugins/:plugin"
   to = "/.netlify/functions/plugin?plugin=:plugin"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v1/api/subscription"
+  to = "/.netlify/functions/v1-subscription"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v1/api/subscription.json"
+  to = "/.netlify/functions/v1-subscription"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v1/plugins/:plugin"
+  to = "/.netlify/functions/v1-plugin?plugin=:plugin"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v1/plugin/:plugin"
+  to = "/.netlify/functions/v1-plugin?plugin=:plugin"
   status = 200
   force = true
 

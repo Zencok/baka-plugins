@@ -1,8 +1,9 @@
-/** Separate public V2 provider endpoint; V1 routes and templates are untouched. */
+/** Primary public native V2 provider endpoint. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { SOURCE_CONFIG, FREE_PLUGINS, DEFAULT_SOURCE } = require('./source-config');
 const { generateSourceHandler } = require('./v2-source-handler');
+const { distributionBaseUrl } = require('./distribution-url');
 const PLATFORMS = ['am', 'wy', 'qq', 'kg', 'kw', 'mg', 'bilibili', 'soda'];
 // Independent V2 providers must not leak into the shared V1 free-plugin list.
 const V2_FREE_PLUGINS = [...FREE_PLUGINS, 'soda.js'];
@@ -22,8 +23,8 @@ function selectedSource(query = {}) {
   return { source, config, key };
 }
 function pluginUrl(event, platform, selected) {
-  const base = (event.baseUrl || process.env.BASE_URL || process.env.URL || 'https://music.cwo.cc.cd').replace(/\/+$/, '');
-  let url = base + '/v2/plugins/' + platform + '.js';
+  const base = distributionBaseUrl(event);
+  let url = base + '/plugins/' + platform + '.js';
   if (!V2_FREE_PLUGINS.includes(platform + '.js')) {
     url += '?source=' + encodeURIComponent(selected.source);
     if (selected.config.requiresKey) url += '&key=' + encodeURIComponent(selected.key);
@@ -31,14 +32,14 @@ function pluginUrl(event, platform, selected) {
   return url;
 }
 function readTemplate(platform) {
-  return fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8');
+  return fs.readFileSync(path.join(__dirname, '../plugins', platform + '.js'), 'utf8');
 }
 exports.handler = async event => {
   const reply = (statusCode, body, extra = {}) => ({ statusCode, headers: { ...headers, ...extra }, body });
   if (event.httpMethod === 'OPTIONS') return reply(200, '');
   if (event.httpMethod !== 'GET') return reply(405, JSON.stringify({ error: 'Method Not Allowed' }));
   const query = event.queryStringParameters || {};
-  const raw = query.plugin || (event.path || '').match(/^\/v2\/plugins\/([^/?]+)$/)?.[1];
+  const raw = query.plugin || (event.path || '').match(/^\/(?:v2\/)?plugins?\/([^/?]+)$/)?.[1];
   const platform = typeof raw === 'string' ? raw.replace(/\.js$/, '') : '';
   if (!PLATFORMS.includes(platform)) return reply(400, JSON.stringify({ error: 'Invalid V2 plugin' }));
   const free = V2_FREE_PLUGINS.includes(platform + '.js');

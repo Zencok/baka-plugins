@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const v1 = require('../functions/plugin');
+const v1 = require('../v1/functions/plugin');
 const v2 = require('../functions/v2-plugin');
 const { SOURCE_CONFIG } = require('../functions/source-config');
 

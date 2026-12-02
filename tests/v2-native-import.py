@@ -69,7 +69,7 @@ def take(pointer):
 
 engine = library.baka_engine_new(b"{}")
 try:
-    source = (pathlib.Path(__file__).resolve().parents[1] / "plugins/v2/qq.js").read_text(encoding="utf-8")
+    source = (pathlib.Path(__file__).resolve().parents[1] / "plugins/qq.js").read_text(encoding="utf-8")
     source = source.replace("// {{REQUEST_HANDLER}}", 'const UPDATE_URL="";')
     source = source.replace("https://u.y.qq.com/cgi-bin/musicu.fcg",
                             f"http://127.0.0.1:{server.server_port}/qq")

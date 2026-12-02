@@ -7,8 +7,8 @@ const { generateLinglanAppleSource } = require('./linglan-apple-source');
 
 // Reuse the public V1 wire algorithms at build time, without shipping its host
 // adapters. No request executes while this trusted local generator is loaded.
-const original = path.join(__dirname, 'plugin.js');
-const scope = { exports: {}, require: createRequire(original), __dirname, console, process };
+const original = path.join(__dirname, '../v1/functions/plugin.js');
+const scope = { exports: {}, require: createRequire(original), __dirname: path.dirname(original), console, process };
 vm.runInNewContext(fs.readFileSync(original, 'utf8') + '\nexports.generate = generateRequestHandler;', scope, { filename: original });
 
 function generateSourceHandler(config, platform, key, updateUrl) {

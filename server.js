@@ -30,6 +30,7 @@ const fs = require('fs');
 console.log('[INIT] core modules loaded');
 
 let subscriptionHandler, pluginHandler;
+const { distributionBaseUrl } = require('./functions/distribution-url');
 
 try {
   subscriptionHandler = require('./functions/subscription').handler;
@@ -52,9 +53,9 @@ function parseBaseUrl(req) {
   const host = req?.get?.('host') || req?.headers?.host;
   if (host) {
     const proto = req?.protocol || 'https';
-    return `${proto}://${host}`;
+    return distributionBaseUrl({ baseUrl: `${proto}://${host}` });
   }
-  return process.env.BASE_URL || process.env.URL ||'https://music.cwo.cc.cd';
+  return distributionBaseUrl();
 }
 
 // ── 适配器 ──
@@ -92,12 +93,20 @@ app.get('/v2/plugins/:plugin', (req, res, next) =>
   callHandler(require('./functions/v2-plugin').handler, req, res).catch(next)
 );
 
-app.get('/api/subscription.json', (req, res, next) =>
+app.get(['/api/subscription', '/api/subscription.json'], (req, res, next) =>
   callHandler(subscriptionHandler, req, res).catch(next)
 );
 
 app.get(['/plugins/:plugin', '/plugin/:plugin'], (req, res, next) =>
   callHandler(pluginHandler, req, res).catch(next)
+);
+
+app.get(['/v1/api/subscription', '/v1/api/subscription.json'], (req, res, next) =>
+  callHandler(require('./v1/functions/subscription').handler, req, res).catch(next)
+);
+
+app.get(['/v1/plugins/:plugin', '/v1/plugin/:plugin'], (req, res, next) =>
+  callHandler(require('./v1/functions/plugin').handler, req, res).catch(next)
 );
 
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));

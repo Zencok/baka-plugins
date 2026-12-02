@@ -14,7 +14,7 @@ const malformed = '{"code":"000000","data":{"hasNext":false,"contentItemList":[{
 const kwBody = { name: "Guns N' Roses &amp; friends", pic: '120/s4s56/58/291211030.jpg', musicnum: '1706', albumnum: '45' };
 const kgAvatar = 'https://singerimg.kugou.com/uploadpic/softhead/{size}/artist.jpg';
 function load(platform, format, respond) {
-  const source = fs.readFileSync(path.join(__dirname, '../plugins', format === 'v2' ? 'v2' : '', platform + '.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, format === 'v2' ? '../plugins' : '../v1/plugins', platform + '.js'), 'utf8');
   const request = async req => {
     const url = new URL(req.url);
     for (const [key, value] of Object.entries(req.params || {})) url.searchParams.set(key, value);
@@ -109,7 +109,7 @@ for (const format of ['v1', 'v2']) {
       const result = format === 'v1' ? await plugin.getArtistInfo(entity) : await plugin.handlers.entities.get({ entity }, sdk);
       assert.equal(result.avatar, expected);
     }
-    const source = fs.readFileSync(path.join(__dirname, '../plugins', format === 'v2' ? 'v2' : '', 'wy.js'), 'utf8');
+    const source = fs.readFileSync(path.join(__dirname, format === 'v2' ? '../plugins' : '../v1/plugins', 'wy.js'), 'utf8');
     // All exposed artist-image paths use the same bounded normalization.
     assert.equal((source.match(/avatar: pickWyArtistAvatar\(ar\)/g) || []).length, 2);
     assert.match(source, /avatar: pickWyArtistAvatar\(_\)/);
@@ -145,7 +145,7 @@ test('artist metadata and malformed Migu template execute through native QuickJS
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
     for (const [platform, id] of [['kw', '336'], ['bilibili', '546195'], ['kg', '3520'], ['mg', '112'], ['wy', '3684']]) {
-      const source = fs.readFileSync(path.join(__dirname, '../plugins/v2', platform + '.js'), 'utf8')
+      const source = fs.readFileSync(path.join(__dirname, '../plugins', platform + '.js'), 'utf8')
         .replace('https://music.163.com/api/artist/', base + '/wy/')
         .replace('https://search.kuwo.cn/r.s', base + '/kw')
         .replace('https://api.bilibili.com', base)

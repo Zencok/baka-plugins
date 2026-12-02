@@ -19,7 +19,7 @@ for (const format of ['v1', 'v2']) {
   ]) {
     test(`Kuwo ${format} exported artist search resolves ${label}`, async () => {
       const requests = [];
-      const source = fs.readFileSync(path.join(__dirname, format === 'v1' ? '../plugins/kw.js' : '../plugins/v2/kw.js'), 'utf8');
+      const source = fs.readFileSync(path.join(__dirname, format === 'v1' ? '../v1/plugins/kw.js' : '../plugins/kw.js'), 'utf8');
       const decode = value => String(value).replace(/&amp;/g, '&');
       const axios = async request => { requests.push(request); return { data: native(pic) }; };
       axios.default = axios;

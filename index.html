@@ -1538,17 +1538,17 @@
             <div class="section-header source-heading">
                 <div>
                     <h2 class="section-title">选择音源</h2>
-                    <p class="section-desc">选好客户端和音源，复制链接即可添加。</p>
+                    <p class="section-desc">默认使用 V2；旧客户端可选择已归档的 V1。选好音源，复制链接即可添加。</p>
                 </div>
                 <input type="hidden" id="pluginApiVersion" value="2">
                 <fieldset class="client-switch" aria-label="选择你使用的客户端">
                     <label>
                         <input type="radio" name="clientVersion" value="2" checked onchange="selectClientVersion(this.value)">
-                        <span>新版客户端</span>
+                        <span>V2（推荐）</span>
                     </label>
                     <label>
                         <input type="radio" name="clientVersion" value="1" onchange="selectClientVersion(this.value)">
-                        <span>旧版客户端</span>
+                        <span>V1（已归档）</span>
                     </label>
                 </fieldset>
             </div>
@@ -1788,12 +1788,12 @@
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">订阅 (有 Key)</div>
-                        <div class="api-url">/api/v2/subscription?source=ikun&amp;key=YOUR_KEY</div>
+                        <div class="api-url">/api/subscription?source=ikun&amp;key=YOUR_KEY</div>
                     </div>
                     <div class="api-item">
                         <span class="api-method">GET</span>
                         <div class="api-label">订阅 (内置 Key)</div>
-                        <div class="api-url">/api/v2/subscription?source=cihedai</div>
+                        <div class="api-url">/api/subscription?source=cihedai</div>
                     </div>
                     <div class="api-item">
                         <span class="api-method">GET</span>
@@ -2086,7 +2086,11 @@
             const apiKey = selectedSource.requiresKey
                 ? document.getElementById('apiKey').value.trim()
                 : '';
-            const baseUrl = window.location.origin;
+            const distributionUrl = new URL(window.location.origin);
+            if (!['localhost', '127.0.0.1', '[::1]'].includes(distributionUrl.hostname)) {
+                distributionUrl.protocol = 'https:';
+            }
+            const baseUrl = distributionUrl.origin;
 
             if (selectedSource.source === 'wanxiang') {
                 document.getElementById('subscriptionSection').classList.remove('visible');
@@ -2119,8 +2123,8 @@
             if (apiKey) query.set('key', apiKey);
             // Only the original V1 client needs its historical URL convention.
             const subscriptionUrl = v2
-                ? `${baseUrl}/api/v2/subscription?${query}`
-                : `${baseUrl}/api/subscription.json?${query}.json`;
+                ? `${baseUrl}/api/subscription?${query}`
+                : `${baseUrl}/v1/api/subscription.json?${query}.json`;
 
             document.getElementById('subscriptionUrl').textContent = subscriptionUrl;
 
@@ -2149,7 +2153,7 @@
                 if (plugin.requiresKey && !supported.includes(plugin.file)) return;
 
                 const v2 = document.getElementById('pluginApiVersion').value === '2';
-                let pluginUrl = `${baseUrl}${v2 ? '/v2/plugins/' : '/plugins/'}${plugin.file}`;
+                let pluginUrl = `${baseUrl}${v2 ? '/plugins/' : '/v1/plugins/'}${plugin.file}`;
 
                 if (plugin.requiresKey) {
                     pluginUrl += `?source=${encodeURIComponent(selectedSource.source)}`;

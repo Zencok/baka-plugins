@@ -68,7 +68,7 @@ def take(pointer):
 
 engine = library.baka_engine_new(b'{}')
 try:
-    source = (pathlib.Path(__file__).resolve().parents[1] / 'plugins/v2/kw.js').read_text(encoding='utf-8')
+    source = (pathlib.Path(__file__).resolve().parents[1] / 'plugins/kw.js').read_text(encoding='utf-8')
     source = source.replace('// {{REQUEST_HANDLER}}', 'const UPDATE_URL="";')
     source = source.replace('const response = await sdk.http.request(request);',
         'request.url = request.url.replace(/^https?:\\/\\/nplserver.kuwo.cn/, "http://127.0.0.1:PORT").replace("https://musicpay.kuwo.cn", "http://127.0.0.1:PORT"); const response = await sdk.http.request(request);'.replace('PORT', str(server.server_port)))

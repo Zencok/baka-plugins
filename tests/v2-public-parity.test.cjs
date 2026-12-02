@@ -7,7 +7,7 @@ const crypto = require("node:crypto");
 const ids = ["am", "wy", "qq", "kg", "kw", "mg", "bilibili"];
 
 function load(id, overrides = {}, injected = "") {
-  let source = fs.readFileSync(path.join(__dirname, "../plugins/v2", id + ".js"), "utf8");
+  let source = fs.readFileSync(path.join(__dirname, "../plugins", id + ".js"), "utf8");
   source = source.replace("// {{REQUEST_HANDLER}}", injected);
   const assignments = Object.keys(overrides)
     .map((name) => `${name} = overrides.${name};`)
@@ -246,7 +246,7 @@ test(
         ],
       ]) {
         const source = fs
-          .readFileSync(path.join(__dirname, "../plugins/v2", id + ".js"), "utf8")
+          .readFileSync(path.join(__dirname, "../plugins", id + ".js"), "utf8")
           .replaceAll("https://music.163.com", endpoint)
           .replaceAll("https://api.bilibili.com", endpoint);
         const pluginFile = path.join(directory, id + ".js");

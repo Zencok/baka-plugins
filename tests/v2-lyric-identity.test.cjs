@@ -6,7 +6,7 @@ const test = require('node:test');
 const crypto = require('node:crypto');
 
 function load(id, overrides) {
-  let source = fs.readFileSync(path.join(__dirname, '../plugins/v2', id + '.js'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, '../plugins', id + '.js'), 'utf8');
   const assignments = Object.keys(overrides).map(name => `${name} = overrides.${name};`).join('\n');
   source = source.replace(/return \{\s*search,/, `${assignments}\nreturn { search,`);
   const context = { module: { exports: {} }, overrides };

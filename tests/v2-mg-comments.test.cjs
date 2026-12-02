@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 const stackUrl = 'https://u.musicapp.migu.cn/MIGUM3.0/user/comment/stack/v1.0';
 const resourceUrl = 'https://c.musicapp.migu.cn/MIGUM2.0/v1.0/content/resourceinfo.do';
-const source = () => fs.readFileSync(path.join(__dirname, '../plugins/v2/mg.js'), 'utf8');
+const source = () => fs.readFileSync(path.join(__dirname, '../plugins/mg.js'), 'utf8');
 function load() {
   const context = { module: { exports: {} } };
   vm.runInNewContext(source(), context);
