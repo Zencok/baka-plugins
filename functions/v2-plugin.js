@@ -32,7 +32,8 @@ function pluginUrl(event, platform, selected) {
   return url;
 }
 function readTemplate(platform) {
-  return fs.readFileSync(path.join(__dirname, '../plugins', platform + '.js'), 'utf8');
+  const filePath = process.env.IN_EDGE_ONE ? path.join('included_files', 'plugins', platform + '.js') : path.join(__dirname, '../plugins', platform + '.js')
+  return fs.readFileSync(filePath, 'utf8')
 }
 exports.handler = async event => {
   const reply = (statusCode, body, extra = {}) => ({ statusCode, headers: { ...headers, ...extra }, body });

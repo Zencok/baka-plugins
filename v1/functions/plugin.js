@@ -31,7 +31,7 @@ function isValidPluginName(pluginName) {
  * 读取插件文件
  */
 function readPluginFile(pluginName) {
-  const pluginPath = path.join(__dirname, '..', 'plugins', pluginName);
+  const pluginPath = process.env.IN_EDGE_ONE ? path.join('included_files', 'plugins', pluginName) : path.join('..', 'plugins', pluginName);
   console.log(`Attempting to read plugin from: ${pluginPath}`);
   if (!fs.existsSync(pluginPath)) {
     throw new Error(`Plugin file not found: ${pluginName}`);

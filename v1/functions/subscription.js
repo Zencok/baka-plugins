@@ -49,7 +49,7 @@ function extractPluginMetadata(filePath) {
  * 扫描插件目录
  */
 function scanPlugins() {
-  const pluginsDir = path.join(__dirname, '../plugins');
+  const pluginsDir = process.env.IN_EDGE_ONE ? path.join('included_files', 'plugins') : path.join('../plugins');
   try {
     const files = fs.readdirSync(pluginsDir);
     const plugins = [];
