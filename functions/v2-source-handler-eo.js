@@ -1,0 +1,72 @@
+const { generateLinglanAppleSource } = require('./linglan-apple-source')
+const { generateProtectedSessionSource } = require('./protected-session-source')
+
+const { handler: generateRequestHandler } = require('../v1/functions/plugin')
+
+function generateSourceHandler(config, platform, key, updateUrl) {
+  if (config.apiType === 'ikun') {
+    return generateProtectedSessionSource(platform, key, updateUrl, config.plugins[platform + '.js'])
+  }
+  if (config.apiType === 'query' && config.appleSource === 'linglan' && platform === 'am') {
+    return generateLinglanAppleSource(config, key, updateUrl)
+  }
+  let code = generateRequestHandler(config, platform + '.js', config.url, key, updateUrl)
+  code = code
+    .replace(/\(axios_1\.default \|\| axios_1\)\.post\(/g, '_sourcePost(sdk, ')
+    .replace(/axios_1\.default\.get\(/g, '_sourceGet(sdk, ')
+    .replace(/axios_1\.default\.post\(/g, '_sourcePost(sdk, ')
+    .replace(/function requestMusicUrl\(source, songId, quality(, musicItem)?\)/g, 'function _requestSource(sdk, source, songId, quality$1)')
+    .replace(/function requestAppleMusicApi\(path, body\)/g, 'function requestAppleMusicApi(path, body, sdk)')
+  for (const name of ['_xhEnsureToken', '_xhGet', '_khCheckAudio']) {
+    code = code.replace(new RegExp('\\b' + name + '\\(', 'g'), name + '(sdk, ')
+  }
+  code = code
+    .replace('  var crypto = require("crypto-js");\n', '')
+    .replace('crypto.SHA256(identifier + API_KEY).toString(crypto.enc.Hex)', 'sdk.crypto.hash("sha256", sdk.bytes.encode(identifier + API_KEY))')
+    .replace('crypto.MD5(encrypted + core + API_KEY).toString(crypto.enc.Hex)', 'sdk.crypto.hash("md5", sdk.bytes.encode(encrypted + core + API_KEY))')
+    .replace(/var randomHex = crypto\.lib[\s\S]*?\? crypto\.lib\.WordArray\.random\(5\)\.toString\(crypto\.enc\.Hex\) : "";/, 'var randomHex = sdk.crypto.randomBytes(5);')
+    .replace('source=${source}&songId=${songId}&quality=${quality}', 'source=${encodeURIComponent(source)}&songId=${encodeURIComponent(songId)}&quality=${encodeURIComponent(quality)}')
+    .replace('/url/${apiSource}/${songId}/${quality}', '/url/${encodeURIComponent(apiSource)}/${encodeURIComponent(songId)}/${encodeURIComponent(quality)}')
+  if (/axios|crypto-js|require\(/.test(code)) throw new Error('Unconverted source adapter')
+  return (
+    code +
+    '\n' +
+    sdkTransport +
+    `
+async function requestMusicUrl(item, quality, sdk, originalItem = item) {
+  const source = ${JSON.stringify(platform === 'qq' ? 'tx' : platform)};
+  let id = ${platform === 'qq' ? 'item.songmid' : platform === 'kg' ? (config.apiType === 'ikun' ? 'originalItem.hash || originalItem.id' : '(quality === "flac" ? item.sqhash : quality === "320k" ? item["320hash"] : null) || item.hash || item.id') : 'item.id'};
+  ${platform === 'kw' ? 'if (typeof id === "string") id = id.replace("MUSIC_", "");' : ''}
+  const result = await _requestSource(sdk, source, id, quality, originalItem);
+  ${platform === 'am' ? 'return result;' : 'if (!result || Number(result.code) !== 200 || !result.url) return null;\n  return { url: result.url, ...(result.quality ? { quality: result.quality } : {}), ...(result.ekey ? { ekey: result.ekey } : {}) };'}
+}
+`
+  )
+}
+
+const sdkTransport = `
+async function _sourceGet(sdk, url, options = {}) {
+  if (options.params) {
+    const query = Object.keys(options.params).map(key => encodeURIComponent(key) + "=" + encodeURIComponent(options.params[key])).join("&");
+    if (query) url += (url.includes("?") ? "&" : "?") + query;
+  }
+  const binary = options.responseType === "arraybuffer";
+  const response = await sdk.http.request({ url, method: "GET", headers: options.headers || {},
+    responseType: binary ? "bytes" : "json", timeoutMs: options.timeout || 10000 });
+  if (!(options.validateStatus ? options.validateStatus(response.status) : response.status >= 200 && response.status < 300)) throw new Error("Source HTTP " + response.status);
+  let data = response.body;
+  if (binary) {
+    if (typeof data !== "string" || data.length % 2) throw new Error("Invalid source bytes");
+    if (options.maxContentLength && data.length / 2 > options.maxContentLength) throw new Error("Source body exceeds byte limit");
+    data = Uint8Array.from(data.match(/../g) || [], byte => parseInt(byte, 16));
+  }
+  return { data };
+}
+async function _sourcePost(sdk, url, body, options = {}) {
+  const response = await sdk.http.request({ url, method: "POST", headers: options.headers || {},
+    body: JSON.stringify(body), responseType: "json", timeoutMs: options.timeout || 10000 });
+  if (response.status < 200 || response.status >= 300) throw new Error("Source HTTP " + response.status);
+  return { data: response.body };
+}
+`
+module.exports = { generateSourceHandler }
