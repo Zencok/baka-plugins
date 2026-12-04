@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../v1/plugins/kg.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../plugins/v1/kg.js'), 'utf8');
 
 function fixture(searchMusic) {
   const context = vm.createContext({ searchMusic });

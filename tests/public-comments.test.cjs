@@ -168,7 +168,7 @@ const requestOf = (url, options = {}, data) => {
   return { url: parsed.toString(), body: data == null ? undefined : typeof data === 'string' ? data : JSON.stringify(data) };
 };
 function load(provider, version, respond) {
-  let source = fs.readFileSync(path.join(__dirname, version === 2 ? '../plugins' : '../v1/plugins', provider + '.js'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, version === 2 ? '../plugins' : '../plugins/v1', provider + '.js'), 'utf8');
   const overrides = {
     getParamsAndEnc: value => ({ params: value }),
     getMusicInfoForComment: async () => 123,
@@ -325,7 +325,7 @@ test('Apple Music still does not advertise a comment capability or legacy method
   const scope = { module: { exports: {} } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/am.js'), 'utf8'), scope);
   assert.equal(scope.module.exports.manifest.capabilities.includes('comments.list'), false);
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../v1/plugins/am.js'), 'utf8'), /getMusicComments/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../plugins/v1/am.js'), 'utf8'), /getMusicComments/);
 });
 
 for (const version of [1, 2]) test(`QQ V${version}: real comment IDs, ReplyCnt, quotes and HasMore drive native continuation`, async () => {

@@ -5,7 +5,7 @@ function fixture(format,respond){
  const request=async raw=>{const u=new URL(raw);calls.push(u);if(u.hostname==='musicpay.kuwo.cn')return{songs:[]};return respond(u,calls.length)};
  const axios={get:async(url,c={})=>{const u=new URL(url);for(const[k,v]of Object.entries(c.params||{}))u.searchParams.set(k,v);return{data:await request(u.toString())}}};axios.default=axios;
  const scope={module:{exports:{}},exports:{},UPDATE_URL:'https://fixture.test/kw.js',URL,Buffer,console:{log(){},error(){}},setTimeout:fn=>fn(),require:name=>name==='axios'?axios:name==='he'?{decode}:name==='buffer'?{Buffer}:{}};
- vm.runInNewContext(fs.readFileSync(format==='v1'?'v1/plugins/kw.js':'plugins/kw.js','utf8'),scope);
+ vm.runInNewContext(fs.readFileSync(format==='v1'?'plugins/v1/kw.js':'plugins/kw.js','utf8'),scope);
  const sdk={settings:{},text:{decodeHtml:decode},bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex')},crypto:{randomBytes:n=>'ab'.repeat(n),hash:(a,v)=>crypto.createHash(a).update(Buffer.from(v,'hex')).digest('hex')},log:{error(){},debug(){},warn(){},info(){}},http:{request:async r=>({status:200,headers:{},body:JSON.stringify(await request(r.url))})}};
  return{calls,import:async(input=link)=>{if(format==='v1')return scope.module.exports.importMusicSheet(input);const h=scope.module.exports.handlers,entity=await h.links.resolve({url:input},sdk);let cursor=null,tracks=[],totals=[];do{const p=await h.collections.members({entity,cursor,limit:2},sdk);tracks.push(...p.items);totals.push(p.total);cursor=p.nextCursor;}while(cursor);return{...entity,musicList:tracks,snapshotTotals:totals}}};
 }

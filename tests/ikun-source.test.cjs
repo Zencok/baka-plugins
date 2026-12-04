@@ -5,9 +5,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
 const http = require('node:http');
-const v1 = require('../v1/functions/plugin');
+const v1 = require('../functions/plugin');
 const v2 = require('../functions/v2-plugin');
-const subscription = require('../v1/functions/subscription');
+const subscription = require('../functions/subscription');
 const v2Subscription = require('../functions/v2-subscription');
 const { generateSourceHandler } = require('../functions/v2-source-handler');
 const { SOURCE_CONFIG } = require('../functions/source-config');
@@ -140,7 +140,7 @@ async function generatedV1(platform, credential = key) {
 
 async function generatedV1Handler(platform, credential = key) {
   const source = await generatedV1(platform, credential);
-  const [before, after] = fs.readFileSync(path.join(__dirname, '../v1/plugins', platform + '.js'), 'utf8').split('// {{REQUEST_HANDLER}}');
+  const [before, after] = fs.readFileSync(path.join(__dirname, '../plugins/v1', platform + '.js'), 'utf8').split('// {{REQUEST_HANDLER}}');
   const end = source.indexOf(after.slice(0, 80), before.length);
   assert.ok(end > before.length);
   return source.slice(before.length, end);

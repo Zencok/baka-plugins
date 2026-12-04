@@ -41,7 +41,7 @@ test('V2 endpoints and legacy V1 endpoints retain distinct formats and secure up
         assert.match(body.body, /^\/\/ @baka-provider 2/);
       } else {
         assert.doesNotMatch(body.body, /^\/\/ @baka-provider 2/);
-        const expected = await require('../v1/functions/plugin').handler({
+        const expected = await require('../functions/plugin').handler({
           httpMethod: 'GET', baseUrl: 'https://distribution.test',
           queryStringParameters: { source: 'xinghai', plugin: 'wy.js' },
         });
@@ -87,16 +87,16 @@ test('V2 endpoints and legacy V1 endpoints retain distinct formats and secure up
   }
 });
 
-test('V1 implementation and templates are archived and included in Vercel output', () => {
+test('V1 handlers use the shared functions directory and frozen templates are packaged', () => {
   for (const id of ['am', 'wy', 'qq', 'kg', 'kw', 'mg', 'bilibili']) {
-    assert.ok(fs.existsSync(path.join(__dirname, '../v1/plugins', id + '.js')));
+    assert.ok(fs.existsSync(path.join(__dirname, '../plugins/v1', id + '.js')));
     assert.match(fs.readFileSync(path.join(__dirname, '../plugins', id + '.js'), 'utf8'), /^\/\/ @baka-provider 2/);
   }
   assert.equal(fs.existsSync(path.join(__dirname, '../plugins/v2')), false);
-  assert.equal(require('../functions/subscription'), require('../v1/functions/subscription'));
-  assert.equal(require('../functions/plugin'), require('../v1/functions/plugin'));
-  assert.equal(require('../functions/v1-subscription'), require('../v1/functions/subscription'));
-  assert.equal(require('../functions/v1-plugin'), require('../v1/functions/plugin'));
+  assert.equal(fs.existsSync(path.join(__dirname, '../v1')), false);
+  assert.equal(require('../functions/v1-subscription'), require('../functions/subscription'));
+  assert.equal(require('../functions/v1-plugin'), require('../functions/plugin'));
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
-  assert.ok(config.builds[0].config.includeFiles.includes('v1/**'));
+  assert.ok(config.builds[0].config.includeFiles.includes('plugins/**'));
+  assert.ok(!config.builds[0].config.includeFiles.includes('v1/**'));
 });

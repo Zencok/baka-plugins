@@ -8,8 +8,8 @@ const plugin = require('../functions/v2-plugin');
 const subscription = require('../functions/v2-subscription');
 
 test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async () => {
-  const v1Plugin = require('../v1/functions/plugin');
-  const v1Subscription = require('../v1/functions/subscription');
+  const v1Plugin = require('../functions/plugin');
+  const v1Subscription = require('../functions/subscription');
   const previous = { BASE_URL: process.env.BASE_URL, URL: process.env.URL };
   const query = { source: 'ikun', key: 'sample&key' };
   try {
@@ -86,7 +86,7 @@ test('Netlify routes force dynamic V2 responses and package runtime-read depende
     assert.match(rule, /force\s*=\s*true/);
   }
   assert.match(config, /node_bundler\s*=\s*"zisi"/);
-  assert.match(config, /included_files\s*=\s*\["plugins\/\*\*",\s*"functions\/\*\*",\s*"v1\/\*\*"\]/);
+  assert.match(config, /included_files\s*=\s*\["plugins\/\*\*",\s*"functions\/\*\*"\]/);
 });
 
 test('credential-specific V2 documents forbid shared caching and source transformation', async () => {

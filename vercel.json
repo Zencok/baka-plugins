@@ -10,8 +10,7 @@
           "index.html",
           "404.html",
           "music.svg",
-          "functions/**",
-          "v1/**"
+          "functions/**"
         ]
       }
     }

@@ -2,7 +2,7 @@
 
 V2 is the primary distribution under `plugins/`, using stable `cc.baka.*`
 identities, source protocols and named handlers. V1 remains the frozen public
-upstream baseline under `v1/`. The client permits these public V2 providers to
+upstream baseline under `plugins/v1/`. The client permits these public V2 providers to
 bind compatible external LX resolvers.
 
 The development compiler statically ports business functions, retaining public
@@ -20,7 +20,7 @@ never change ownership. Subscription and update links use HTTPS for public hosts
 V2 subscriptions use `/api/v2/subscription.json`, with `/api/v2/subscription`
 as an extensionless alias. The original `/api/subscription.json` and `/plugins/`
 routes remain V1-compatible; `/v1/` routes are aliases. These public routes are
-independent of the template directories: V2 stays in `plugins/`, V1 in `v1/`.
+independent of the template directories: V2 stays in `plugins/`, V1 in `plugins/v1/`.
 
 Page boundaries respect the current request limit. Complete import snapshots
 remain provider-local and bounded, with opaque reference tokens. Native imports

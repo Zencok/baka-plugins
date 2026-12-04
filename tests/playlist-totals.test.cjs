@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const musicRoot = path.resolve(__dirname, '../..');
-const distributed = name => path.join(__dirname, '../v1/plugins', name);
+const distributed = name => path.join(__dirname, '../plugins/v1', name);
 const external = name => path.join(musicRoot, 'QQ音乐/Vkey', name);
 const jooxFiles = ['joox.js', 'joox[T].js'].map(external);
 const qqFiles = ['qq - l1.js', 'qq - l2.js'].map(external);
