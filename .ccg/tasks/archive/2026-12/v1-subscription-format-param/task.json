@@ -1,0 +1,12 @@
+{
+  "createdAt": "2026-12-04T06:45:52.2735880Z",
+  "branch": "main",
+  "currentPhase": "completed",
+  "risk": "medium",
+  "complexity": "M",
+  "id": "v1-subscription-format-param",
+  "domain": "frontend",
+  "status": "completed",
+  "title": "Use format=.json for generated V1 subscription links",
+  "nextAction": "Push with preceding V1 distribution repair"
+}
