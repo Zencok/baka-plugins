@@ -1,0 +1,2 @@
+# Requirements
+Audit only public ikun source against the local reference. Preserve frozen V1 and unrelated sources. Match selectable remote qualities, not client-only HSR. Retain existing WY atmos wire swap and labels. Add missing WY Dolby/Vivid and QQ Dolby declarations in V2, hydrate authoritative positive-sized quality fields, and update user-facing current instructions in place. Do not claim device decoder or live entitlement proof.

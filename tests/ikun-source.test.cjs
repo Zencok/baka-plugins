@@ -23,6 +23,11 @@ const qualities = {
   kw: ['128k', '320k', 'flac', 'hires', 'atmos', 'master'],
   am: ['320k', 'flac', 'hires', 'dolby'],
 };
+const v2Qualities = {
+  ...qualities,
+  wy: [...qualities.wy, 'dolby', 'vivid'],
+  qq: [...qualities.qq, 'dolby'],
+};
 const baseHash = 'ABCDEF0123456789ABCDEF0123456789';
 const itemFor = platform => platform === 'qq'
   ? { id: 123, songmid: 'fixtureSongMid' }
@@ -255,8 +260,8 @@ for (const version of [1]) test(`ikun V${version}: real loopback HTTP preserves 
 });
 
 test('ikun uses explicit client quality lists and keeps V1/V2 subscription URLs and credentials stable', async () => {
-  for (const [platform, list] of Object.entries(qualities)) assert.deepEqual(sourceConfig().plugins[platform + '.js'], list);
-  assert.deepEqual(SOURCE_CONFIG.ikun.plugins, sourceConfig().plugins);
+  for (const [platform, list] of Object.entries(v2Qualities)) assert.deepEqual(sourceConfig().plugins[platform + '.js'], list);
+  for (const [platform, list] of Object.entries(qualities)) assert.deepEqual(SOURCE_CONFIG.ikun.plugins[platform + '.js'], list);
   for (const [service, credential] of [[subscription, key + '.json'], [v2Subscription, key]]) {
     const response = await service.handler({ httpMethod: 'GET', headers: {}, queryStringParameters: { source: 'ikun', key: credential } }, {});
     assert.equal(response.statusCode, 200);
@@ -276,7 +281,8 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     const f = await adapter(version, platform, async call => ({ code: 200, url: 'https://audio.example.test/fixture',
       quality: call.body.quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key',
       ...(platform === 'am' ? { adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' } : {}) }));
-    for (const quality of qualities[platform]) {
+    const supported = (version === 2 ? v2Qualities : qualities)[platform];
+    for (const quality of supported) {
       const result = await f.request(itemFor(platform), quality);
       assertMediaCall(f.calls.at(-1), platform, quality);
       assert.equal(result.quality, quality);
@@ -290,7 +296,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
         assert.equal(result.keyEndpoint, '/music/key');
       }
     }
-    assert.equal(f.calls.length, qualities[platform].length);
+    assert.equal(f.calls.length, supported.length);
   });
   test(`ikun V${version} ${platform}: empty encryption key is omitted`, async () => {
     const f = await adapter(version, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture', ekey: '' }));
@@ -363,7 +369,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
       ? { am: '0.1.2', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
-      : { am: '1.0.4', wy: '1.0.8', qq: '1.0.8', kg: '1.1.1', kw: '1.1.5' };
+      : { am: '1.0.4', wy: '1.0.9', qq: '1.0.9', kg: '1.1.1', kw: '1.1.5' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
@@ -381,6 +387,30 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
     }
   });
 }
+
+for (const [platform, tiers] of Object.entries({ wy: ['dolby', 'vivid'], qq: ['dolby'] })) {
+  for (const quality of tiers) test(`ikun V2 ${platform}: ${quality} survives the exported media handler without fallback`, async () => {
+    const f = await mediaProvider(2, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture', quality }));
+    const result = await f.resolve(itemFor(platform), quality);
+    assert.equal(f.calls.length, 1);
+    assertMediaCall(f.calls[0], platform, quality);
+    assert.equal(result.quality, quality);
+    assert.equal(result.url, 'https://audio.example.test/fixture');
+  });
+}
+
+test('QQ V2 Dolby metadata requires an authoritative positive finite size', () => {
+  const scope = { module: { exports: {} }, exports: {}, console };
+  let code = fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8');
+  code = code.replace(/return \{\s*search,/, 'globalThis.parseQualityFixture = parseQualities; return { search,');
+  vm.runInNewContext(code + '\noperations({});', scope);
+  for (const size of [undefined, null, 0, '0', -1, 'invalid', Infinity, true]) {
+    assert.equal(Object.hasOwn(scope.parseQualityFixture({ size_dolby: size }), 'dolby'), false);
+  }
+  for (const size of [1234, '1234']) {
+    assert.equal(scope.parseQualityFixture({ size_dolby: size }).dolby.size, size);
+  }
+});
 
 for (const version of [1, 2]) test(`Apple V${version}: catalog and native key APIs use their versioned transport`, async () => {
   const f = await mediaProvider(version, 'am', async call => /\/(?:music|app)\/search$/.test(call.url)

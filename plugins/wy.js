@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.8",
+  version: "1.0.9",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -512,12 +512,26 @@ function createOperations(sdk) {
     }
   }
 
+  function applyWyExtendedQualities(qualities, song, formattedSize = false) {
+    for (const [key, field] of [["dolby", "db"], ["vivid", "vi"]]) {
+      const audio = song[field];
+      const size = audio?.size;
+      if ((typeof size !== "number" && typeof size !== "string") ||
+          !Number.isFinite(Number(size)) || Number(size) <= 0) continue;
+      qualities[key] = {
+        size: formattedSize ? sizeFormate(Number(size)) : size,
+        bitrate: audio.br || 1411000,
+      };
+    }
+  }
+
   function formatMusicItem(_) {
     var _a, _b, _c, _d;
     const album = _.al || _.album;
     const qualities = {};
 
     applyPrivilegeQualities(qualities, _.privilege);
+    applyWyExtendedQualities(qualities, _);
 
     if ((_.l && _.l.size) || (_.m && _.m.size && !_.h)) {
       const audioData = _.l || _.m;
@@ -669,10 +683,8 @@ function createOperations(sdk) {
       if (sky) {
         qualities["atmos_plus"] = { size: sizeFormate(sky.size), bitrate: sky.br || 1411000 };
       }
-      // 杜比全景声
-      if (data.db && data.db.size) {
-        qualities["dolby"] = { size: sizeFormate(data.db.size), bitrate: data.db.br || 1411000 };
-      }
+      // Extended tiers require authoritative audio sizes.
+      applyWyExtendedQualities(qualities, data, true);
 
       return qualities;
     } catch (error) {
@@ -683,6 +695,7 @@ function createOperations(sdk) {
 
   function extractWyQualityInfo(song) {
     const qualities = {};
+    applyWyExtendedQualities(qualities, song, true);
     for (const [key, field, bitrate] of [
       ["128k", song.l?.size ? "l" : "m", 128000],
       ["320k", "h", 320000],
@@ -690,7 +703,6 @@ function createOperations(sdk) {
       ["hires", "hr", 2304000],
       ["master", "jm", 4608000],
       ["atmos", "je", 1411000],
-      ["dolby", "db", 1411000],
     ]) {
       if (Number(song[field]?.size) > 0)
         qualities[key] = {
