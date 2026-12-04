@@ -37,6 +37,44 @@ function load(platform, format, respond) {
   };
   return { plugin: context.module.exports, sdk };
 }
+test('public V2 QQ singer search opens its artist identity instead of a song with the same numeric ID', async () => {
+  const calls = [];
+  const singer = { singerID: 42, singerMID: '001OriginalSinger', singerName: 'Original singer', singerPic: 'https://example.test/original-singer.jpg', songNum: 3 };
+  const { plugin, sdk } = load('qq', 'v2', request => {
+    const url = new URL(request.url);
+    const body = request.body ? JSON.parse(request.body) : JSON.parse(url.searchParams.get('data'));
+    calls.push(body);
+    if (body.req_1) {
+      assert.equal(body.req_1.param.search_type, 1);
+      return { req_1: { data: { meta: { sum: 1 }, body: { singer: { list: [singer] } } } } };
+    }
+    if (body.req) return { req: { data: { tracks: [{ id: 42, mid: 'unrelated-song', title: 'Wrong song',
+      singer: [{ id: 99, mid: 'other-singer', name: 'Other singer' }], album: { id: 99, mid: 'other-album', name: 'Wrong album' }, file: { size_128mp3: 1234 } }] } } };
+    if (body.singerSongList) {
+      assert.equal(body.singerSongList.param.singerMid, singer.singerMID);
+      return { singerSongList: { data: { totalNum: 0, songList: [] } } };
+    }
+    assert.equal(body.singerAlbum.param.singermid, singer.singerMID);
+    return { singerAlbum: { data: { total: 0, list: [] } } };
+  });
+  const search = await plugin.handlers.search({ query: singer.singerName, kind: 'artist', limit: 20 }, sdk);
+  const entity = { ...search.items[0], kind: 'artist', providerId: 'cc.baka.qq', opaque: 'retained' };
+  const resolved = await plugin.handlers.entities.get({ entity }, sdk);
+  assert.deepEqual(plain(resolved), plain(entity));
+  assert.equal(calls.length, 1, 'Opening an artist must never request track information using its numeric ID');
+  assert.deepEqual(plain(await plugin.handlers.collections.get({ entity: resolved }, sdk)), plain(entity));
+  for (const kind of ['music', 'album']) {
+    const members = await plugin.handlers.collections.members({ entity: resolved, kind, limit: 20 }, sdk);
+    assert.equal(members.entity.name, singer.singerName);
+    assert.equal(members.entity.avatar, singer.singerPic);
+    assert.equal(members.entity.singerMID, singer.singerMID);
+  }
+  assert.equal(calls.length, 3);
+  const song = await plugin.handlers.entities.get({ entity: { id: 42, kind: 'music' } }, sdk);
+  assert.equal(song.title, 'Wrong song', 'Music entities still use the real song detail handler');
+  assert.equal(calls.length, 4);
+});
+
 for (const format of ['v1', 'v2']) {
   test(`public ${format} Kuwo artist references hydrate original JSON metadata safely`, async () => {
     let calls = 0;

@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1931,7 +1931,7 @@ function createOperations(sdk) {
   }
   return {
     search,
-    entity: (entity) => getMusicInfo(entity),
+    entity: (entity) => entityKind(entity) === "artist" ? entity : getMusicInfo(entity),
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
       if (snapshot) return snapshot.entity;
