@@ -1,0 +1,12 @@
+{
+  "createdAt": "2026-12-04T06:37:27.4847768Z",
+  "currentPhase": "completed",
+  "status": "completed",
+  "risk": "medium",
+  "complexity": "L+",
+  "branch": "main",
+  "domain": "backend",
+  "nextAction": "Deploy committed fix and verify production V1 subscription",
+  "title": "Restore V1 distribution and consolidate handlers with templates in plugins/v1",
+  "id": "fix-v1-template-distribution"
+}
