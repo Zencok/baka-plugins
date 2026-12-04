@@ -1,0 +1,12 @@
+{
+  "currentPhase": "completed",
+  "risk": "medium",
+  "complexity": "M",
+  "title": "Enable Linglan QQ atmos_plus and remove master in V1 and V2",
+  "status": "completed",
+  "id": "linglan-qq-atmos-plus",
+  "nextAction": "Archived; ready for deployment",
+  "domain": "plugins",
+  "branch": "main",
+  "createdAt": "2026-12-04T07:10:18.3486517Z"
+}

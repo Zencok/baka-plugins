@@ -127,7 +127,7 @@ const otherSourceLabels = {
   ],
   linglan: [
     ['128K', '320K', 'FLAC', 'Hi-Res', 'Atmos', 'Master'],
-    ['128K', '320K', 'FLAC', 'FLAC 24bit', 'Hi-Res', 'Atmos', 'Master'],
+    ['128K', '320K', 'FLAC', 'FLAC 24bit', 'Hi-Res', 'Atmos', 'Atmos 2.0'],
     ['128K', '320K', 'FLAC', 'FLAC 24bit', 'Hi-Res', 'Atmos', 'Master'],
     ['128K', '320K', 'FLAC'],
   ],
@@ -150,6 +150,13 @@ for (const [source, expected] of Object.entries(otherSourceLabels)) for (const v
       : expected);
   });
 }
+
+test('Linglan QQ generated V1/V2 declarations expose Atmos 2.0 instead of master', async () => {
+  const list = ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'atmos_plus'];
+  for (const version of [1, 2]) {
+    assert.deepEqual(await generatedQualities(version, 'qq', 'linglan'), list);
+  }
+});
 
 test('Linglan Apple quality badges and generated V2 manifest expose all five tiers without changing V1', async () => {
   const list = ['128k', '320k', 'flac', 'flac24bit', 'hires'];
