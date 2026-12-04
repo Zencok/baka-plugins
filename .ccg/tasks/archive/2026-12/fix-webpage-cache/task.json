@@ -1,0 +1,12 @@
+{
+  "id": "fix-webpage-cache",
+  "title": "修复插件网页更新后仍显示缓存",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "web",
+  "currentPhase": "completed",
+  "nextAction": "Deploy the updated revision",
+  "createdAt": "2026-12-04T12:53:46.2765279Z",
+  "branch": "main"
+}
