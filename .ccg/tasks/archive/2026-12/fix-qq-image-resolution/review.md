@@ -1,0 +1,7 @@
+# Review and verification
+
+Image policy is applied at catalog output boundaries, covering search/discovery/member rows, bare entity/collection lookups, import references and page metadata without changing request bodies, pagination, credentials or native IDs. Unknown image hosts/paths and already original or larger images remain unchanged. Normalization copies only changed fields and is idempotent; member page metadata requests original covers so later pages do not downgrade the header. Song singer references use list-resolution images. QQ-K cloud music search remains unchanged.
+
+Reference: official picture-template documentation distinguishes picture MID from catalog MID, preserves suffixes and omits R dimensions for originals. Actual local nativeSDK entity/collection calls plus full image GET/Pillow verified artist1561x1561/1700377bytes, modern playlist native original699x699/291107bytes, and legacy qpic1000x1000/155658bytes. Separate modern sample original1444x1444/838087bytes and qpic1000sample native599x599 show that original dimensions vary by upload. Qpic0is a120x120missing-image PNG and must not be used. No device visual proof or publication claimed.
+
+Tests cover URLs/PMID revision/query preservation, unknown hosts and no downsampling, original detail routing, exported playlist search, metadata versus list policy and repeated-page normalization. Full native-enabled suite: 727passed,0failed,24existing skips of751 (serial run after a transient distribution-routing process failure; isolated routing passed without source changes).

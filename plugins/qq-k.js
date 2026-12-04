@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.1",
+  version: "1.0.2",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -67,6 +67,68 @@ const manifest = {
     ],
   },
 };
+
+function qqArtworkUrl(value, original = false) {
+  if (typeof value !== "string") return value;
+  const match = /^(?:https?:)?\/\/(y\.gtimg\.cn|qpic\.y\.qq\.com|music-file\.y\.qq\.com)(\/[^#]*)(#.*)?$/i.exec(value);
+  if (!match) return value;
+  const host = match[1].toLowerCase();
+  let tail = match[2];
+  if (host === "y.gtimg.cn" && original) {
+    tail = tail.replace(/^(\/music\/photo_new\/T(?:001|002|011))R\d+x\d+(M000)/, "$1$2");
+  } else if (host === "y.gtimg.cn") {
+    tail = tail.replace(/^(\/music\/photo_new\/T001)R(\d+)x(\d+)(M000)/,
+      (whole, prefix, width, height, suffix) => width === height && Number(width) < 800
+        ? prefix + "R800x800" + suffix : whole);
+  } else if (host === "qpic.y.qq.com") {
+    tail = tail.replace(/^(\/music_cover\/[^?#]+\/)(\d+)(?=[?#]|$)/,
+      (whole, prefix, size) => Number(size) < (original ? 1000 : 600)
+        ? prefix + (original ? "1000" : "600") : whole);
+  } else if (tail.startsWith("/songlist/") && original) {
+    const question = tail.indexOf("?");
+    if (question >= 0) {
+      const query = tail.slice(question + 1).split("&").filter(part => !/^imageView2(?:\/|$)/.test(part));
+      tail = tail.slice(0, question) + (query.length ? "?" + query.join("&") : "");
+    }
+  } else if (tail.startsWith("/songlist/")) {
+    tail = tail.replace(/([?&]imageView2\/\d+\/w\/)(\d+)(\/h\/)(\d+)(?=[/&?#]|$)/,
+      (whole, prefix, width, separator, height) => width === height && Number(width) < 800
+        ? prefix + "800" + separator + "800" : whole);
+  }
+  return "https://" + host + tail + (match[3] || "");
+}
+function qqArtworkEntity(value, original = false) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  let result = value;
+  for (const key of ["avatar", "artwork"]) {
+    const normalized = qqArtworkUrl(value[key], original);
+    if (normalized !== value[key]) result = { ...result, [key]: normalized };
+  }
+  if (Array.isArray(value.singerList)) {
+    const singers = value.singerList.map(singer => qqArtworkEntity(singer));
+    if (singers.some((singer, index) => singer !== value.singerList[index]))
+      result = { ...result, singerList: singers };
+  }
+  return result;
+}
+function qqArtworkResult(value, original = false) {
+  let result = qqArtworkEntity(value, original);
+  if (!result || typeof result !== "object" || Array.isArray(result)) return result;
+  for (const key of ["entity", "sheetItem", "albumItem", "artistItem"]) {
+    if (result[key]) {
+      const entity = qqArtworkEntity(result[key], true);
+      if (entity !== result[key]) result = { ...result, [key]: entity };
+    }
+  }
+  for (const key of ["items", "pinned"]) {
+    if (Array.isArray(result[key])) {
+      const items = result[key].map(item => qqArtworkEntity(item));
+      if (items.some((item, index) => item !== result[key][index]))
+        result = { ...result, [key]: items };
+    }
+  }
+  return result;
+}
 
 function entityKind(entity) {
   const kind = entity.type || entity.kind;
@@ -2198,7 +2260,7 @@ function bindPageHandlers() {
         }
         cursor = value.cursor;
       }
-      const page = await handler({ ...request, cursor }, sdk);
+      const page = qqArtworkResult(await handler({ ...request, cursor }, sdk));
       if (page.nextCursor != null) {
         page.nextCursor = "v2c:" + JSON.stringify({ binding, cursor: page.nextCursor });
       }
@@ -2207,4 +2269,8 @@ function bindPageHandlers() {
   }
 }
 bindPageHandlers();
+for (const [group, key] of [["entities", "get"], ["collections", "get"], ["links", "resolve"]]) {
+  const handler = handlers[group][key];
+  handlers[group][key] = async (request, sdk) => qqArtworkResult(await handler(request, sdk), group !== "links");
+}
 module.exports = { manifest, handlers };

@@ -47,7 +47,7 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   assert.equal(manifest.id, 'cc.baka.qq-k');
   assert.equal(manifest.sourceId, 'qq-k.v1');
   assert.equal(manifest.name, 'QQ\u97f3\u4e50[K]');
-  assert.equal(manifest.version, '1.0.1');
+  assert.equal(manifest.version, '1.0.2');
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.opened, []);
   const original = { module: { exports: {} } };
@@ -71,7 +71,7 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
     .replaceAll('cc.baka.qq-k', 'cc.baka.qq')
     .replace('"qq-k.v1"', '"qq.v1"')
     .replace('name: "QQ\u97f3\u4e50[K]"', 'name: "QQ\u97f3\u4e50"')
-    .replace('version: "1.0.1"', `version: "${original.module.exports.manifest.version}"`);
+    .replace('version: "1.0.2"', `version: "${original.module.exports.manifest.version}"`);
   assert.equal(restored, stripMusicSearch(originalTemplate));
 
 });

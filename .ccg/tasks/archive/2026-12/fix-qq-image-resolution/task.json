@@ -1,0 +1,12 @@
+{
+  "id": "fix-qq-image-resolution",
+  "title": "Restore full-resolution QQ catalog artwork",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Verified; available for requested publication",
+  "createdAt": "2026-12-04T13:18:41.193237+00:00",
+  "branch": "main"
+}

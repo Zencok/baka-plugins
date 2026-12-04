@@ -7,3 +7,5 @@
 - Official Android anonymous search IDs use local-calendar year-start seconds, UID0/type2 and exact integer arithmetic: seconds *2147483647*10+2. Preserve milliseconds on the cloned year-start time and never generate this large integer through floating-point multiplication. Same-second equality is allowed.
 
 - All maintained QQ RPC requests to musicu.fcg carry zzc. Sign the exact serialized POST body or decoded GET data value; preserve other query bytes and replace any old sign. Signed desktop requests use musics.fcg.
+
+- Catalog list thumbnails and detail originals have separate image policies. On detail lookups, remove R dimensions from returned T001/T002/T011 image URLs without altering the PMID; remove modern songlist imageView2 transforms. Legacy qpic uses verified1000images, never0. Page metadata must not downgrade an original header.
