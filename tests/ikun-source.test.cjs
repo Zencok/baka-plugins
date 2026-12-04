@@ -25,7 +25,7 @@ const qualities = {
 };
 const v2Qualities = {
   ...qualities,
-  wy: [...qualities.wy, 'dolby', 'vivid'],
+  wy: [...qualities.wy, 'dolby', 'atmos_pro'],
   qq: [...qualities.qq, 'dolby'],
 };
 const baseHash = 'ABCDEF0123456789ABCDEF0123456789';
@@ -36,7 +36,7 @@ const itemFor = platform => platform === 'qq'
     : { id: platform === 'kw' ? 'MUSIC_123' : '123' };
 const musicIdFor = platform => platform === 'qq' ? 'fixtureSongMid' : platform === 'kg' ? baseHash.toLowerCase() : '123';
 const wireQuality = (platform, quality) => platform === 'wy'
-  ? quality === 'atmos' ? 'atmos_plus' : quality === 'atmos_plus' ? 'atmos' : quality
+  ? quality === 'atmos_pro' ? 'vivid' : quality === 'atmos' ? 'atmos_plus' : quality === 'atmos_plus' ? 'atmos' : quality
   : quality;
 const sourceConfig = () => v2.selectedSource({ source: 'ikun', key }).config;
 const mediaHeaders = { 'content-type': 'application/json', 'user-agent': 'okhttp/5.5.1', 'accept-encoding': 'gzip' };
@@ -369,7 +369,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
       ? { am: '0.1.2', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
-      : { am: '1.0.4', wy: '1.0.9', qq: '1.0.9', kg: '1.1.1', kw: '1.1.5' };
+      : { am: '1.0.4', wy: '1.1.0', qq: '1.0.9', kg: '1.1.1', kw: '1.1.5' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
@@ -388,9 +388,9 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
   });
 }
 
-for (const [platform, tiers] of Object.entries({ wy: ['dolby', 'vivid'], qq: ['dolby'] })) {
+for (const [platform, tiers] of Object.entries({ wy: ['dolby', 'atmos_pro'], qq: ['dolby'] })) {
   for (const quality of tiers) test(`ikun V2 ${platform}: ${quality} survives the exported media handler without fallback`, async () => {
-    const f = await mediaProvider(2, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture', quality }));
+    const f = await mediaProvider(2, platform, async () => ({ code: 200, url: 'https://audio.example.test/fixture', quality: wireQuality(platform, quality) }));
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
     assertMediaCall(f.calls[0], platform, quality);
@@ -398,6 +398,22 @@ for (const [platform, tiers] of Object.entries({ wy: ['dolby', 'vivid'], qq: ['d
     assert.equal(result.url, 'https://audio.example.test/fixture');
   });
 }
+
+test('ikun V2 WY: wire Vivid is private and downgrade responses retain their actual client quality', async () => {
+  let returnedQuality = 'vivid';
+  const f = await adapter(2, 'wy', async () => ({ code: 200, url: 'https://audio.example.test/fixture', quality: returnedQuality }));
+  await assert.rejects(f.request(itemFor('wy'), 'vivid'));
+  assert.equal(f.calls.length, 0);
+  assert.equal((await f.request(itemFor('wy'), 'atmos_pro')).quality, 'atmos_pro');
+  assertMediaCall(f.calls.at(-1), 'wy', 'atmos_pro');
+  returnedQuality = 'hires';
+  assert.equal((await f.request(itemFor('wy'), 'atmos_pro')).quality, 'hires');
+  for (const platform of ['qq', 'kg', 'kw', 'am']) {
+    const other = await adapter(2, platform, async () => { throw new Error('Unexpected network'); });
+    await assert.rejects(other.request(itemFor(platform), 'atmos_pro'));
+    assert.equal(other.calls.length, 0);
+  }
+});
 
 test('QQ V2 Dolby metadata requires an authoritative positive finite size', () => {
   const scope = { module: { exports: {} }, exports: {}, console };

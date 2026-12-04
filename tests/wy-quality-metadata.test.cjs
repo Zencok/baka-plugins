@@ -31,8 +31,8 @@ function load(version, payload) {
 
 for (const [name, metadata, expected] of [
   ['dolby', { db: { size: 4096, br: 768000 } }, ['dolby']],
-  ['vivid', { vi: { size: 8192, br: 2304000 } }, ['vivid']],
-  ['both extended tiers', { db: { size: 4096 }, vi: { size: '8192' } }, ['dolby', 'vivid']],
+  ['vivid', { vi: { size: 8192, br: 2304000 } }, ['atmos_pro']],
+  ['both extended tiers', { db: { size: 4096 }, vi: { size: '8192' } }, ['atmos_pro', 'dolby']],
   ['missing extended tiers', {}, []],
   ['missing sizes', { db: {}, vi: { br: 2304000 } }, []],
   ['null metadata', { db: null, vi: null }, []],
@@ -45,7 +45,7 @@ for (const [name, metadata, expected] of [
     const batch = f.extractWyQualityInfo(metadata);
     const detail = await f.getMusicQualityInfo(123);
     for (const [name, qualities] of [['list', list], ['batch', batch], ['detail', detail]]) {
-      assert.deepEqual(Object.keys(qualities).filter(key => ['dolby', 'vivid'].includes(key)).sort(), expected, name);
+      assert.deepEqual(Object.keys(qualities).filter(key => ['atmos_pro', 'dolby'].includes(key)).sort(), expected, name);
       for (const key of expected) {
         const audio = metadata[key === 'dolby' ? 'db' : 'vi'];
         assert.equal(qualities[key].bitrate, audio.br || 1411000, `${name} ${key} bitrate`);
@@ -60,7 +60,7 @@ test('WY V2: extended metadata remains distinct from both atmospheric tiers', as
   const metadata = { db: { size: 4096 }, vi: { size: 8192 }, je: { size: 16384 }, sk: { size: 32768 } };
   const f = load(2, metadata);
   for (const qualities of [f.formatMusicItem({ id: 123, ...metadata }).qualities, f.extractWyQualityInfo(metadata), await f.getMusicQualityInfo(123)]) {
-    assert.deepEqual(Object.keys(qualities).sort(), ['atmos', 'atmos_plus', 'dolby', 'vivid']);
+    assert.deepEqual(Object.keys(qualities).sort(), ['atmos', 'atmos_plus', 'atmos_pro', 'dolby']);
     assert.equal(new Set(Object.values(qualities).map(value => value.size)).size, 4);
   }
 });
@@ -70,7 +70,7 @@ test('WY V2: privilege hints alone do not invent dolby or vivid availability', (
   for (const maxBrLevel of ['dolby', 'vivid', 'dolby vivid', 'jymaster']) {
     const result = f.formatMusicItem({ id: 123, privilege: { maxBrLevel } }).qualities;
     assert.equal(Object.hasOwn(result, 'dolby'), false);
-    assert.equal(Object.hasOwn(result, 'vivid'), false);
+    assert.equal(Object.hasOwn(result, 'atmos_pro'), false);
   }
 });
 

@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.0.9",
+  version: "1.1.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -513,7 +513,7 @@ function createOperations(sdk) {
   }
 
   function applyWyExtendedQualities(qualities, song, formattedSize = false) {
-    for (const [key, field] of [["dolby", "db"], ["vivid", "vi"]]) {
+    for (const [key, field] of [["dolby", "db"], ["atmos_pro", "vi"]]) {
       const audio = song[field];
       const size = audio?.size;
       if ((typeof size !== "number" && typeof size !== "string") ||

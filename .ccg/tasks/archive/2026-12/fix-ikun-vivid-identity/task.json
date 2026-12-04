@@ -1,0 +1,10 @@
+{
+  "risk": "medium",
+  "nextAction": "Archived; ready for requested publication",
+  "title": "Use canonical atmos_pro identity for ikun V2 WY",
+  "id": "fix-ikun-vivid-identity",
+  "domain": "plugins",
+  "complexity": "M",
+  "currentPhase": "completed",
+  "status": "completed"
+}

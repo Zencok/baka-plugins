@@ -41,7 +41,7 @@ https://music.cwo.cc.cd/api/v2/subscription.json?source=ikun&key=YOUR_KEY
 | 平台 | V1 | V2 | 使用说明 |
 | --- | --- | --- | --- |
 | Apple Music | `0.1.2` | `1.0.4` | 按来源选择；播放需要客户端支持 |
-| 网易云音乐 | `1.2.3` | `1.0.9` | 需选择来源；支持歌单广场与每日推荐 |
+| 网易云音乐 | `1.2.3` | `1.1.0` | 需选择来源；支持歌单广场与每日推荐 |
 | QQ 音乐 | `1.3.8` | `1.0.9` | 需选择来源；支持歌曲推荐 |
 | 酷狗音乐 | `1.4.3` | `1.1.1` | 需选择来源；支持歌曲推荐和 V2 听歌识曲 |
 | 酷我音乐 | `1.3.2` | `1.1.5` | 需选择来源；支持歌曲推荐 |
@@ -80,7 +80,7 @@ https://music.cwo.cc.cd/api/v2/subscription.json?source=ikun&key=YOUR_KEY
 
 | 平台 | 可选音质 |
 | --- | --- |
-| 网易云 | 标准、高品质、无损、Hi-Res、空间音频 Atmos／Atmos 2.0、母带；V2 另支持 Dolby、Audio Vivid |
+| 网易云 | 标准、高品质、无损、Hi-Res、空间音频 Atmos／Atmos 2.0、母带；V2 另支持 Dolby、空间音频 Pro（Audio Vivid） |
 | QQ | 标准、高品质、无损、Hi-Res、空间音频 Atmos、母带；V2 另支持 Dolby |
 | 酷我 | 标准、高品质、无损、Hi-Res、空间音频 Atmos、母带 |
 | 酷狗 | 标准、高品质、无损、Hi-Res、母带 |
