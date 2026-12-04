@@ -18,10 +18,10 @@ const labels = {
   '128k': '128K', '320k': '320K', flac: 'FLAC', hires: 'Hi-Res',
   dolby: 'Dolby', atmos: 'Atmos', atmos_plus: 'Atmos 2.0', master: 'Master',
 };
-labels.vivid = 'Audio Vivid';
+labels.atmos_pro = 'Audio Vivid';
 const v2Qualities = {
   ...qualities,
-  wy: [...qualities.wy, 'dolby', 'vivid'],
+  wy: [...qualities.wy, 'dolby', 'atmos_pro'],
   qq: [...qualities.qq, 'dolby'],
 };
 

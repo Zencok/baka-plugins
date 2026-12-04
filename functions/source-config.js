@@ -63,7 +63,7 @@ const SOURCE_CONFIG = {
     requiresKey: true,
     apiType: 'ikun',
     v2Plugins: {
-      'wy.js': ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master', 'dolby', 'vivid'],
+      'wy.js': ['128k', '320k', 'flac', 'hires', 'atmos', 'atmos_plus', 'master', 'dolby', 'atmos_pro'],
       'qq.js': ['128k', '320k', 'flac', 'hires', 'atmos', 'master', 'dolby'],
     },
     // 使用本项目音质名；仅网易云的 atmos / atmos_plus 与坤音音质名互换。

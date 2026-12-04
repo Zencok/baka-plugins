@@ -14,7 +14,20 @@ vm.runInNewContext(fs.readFileSync(original, 'utf8') + '\nexports.generate = gen
 
 function generateSourceHandler(config, platform, key, updateUrl) {
   if (config.apiType === 'ikun') {
-    return generateProtectedSessionSource(platform, key, updateUrl, config.plugins[platform + '.js']);
+    const qualities = config.plugins[platform + '.js'];
+    if (platform !== 'wy') return generateProtectedSessionSource(platform, key, updateUrl, qualities);
+    const source = generateProtectedSessionSource(platform, key, updateUrl,
+      qualities.map(quality => quality === 'atmos_pro' ? 'vivid' : quality));
+    const binding = 'const {API_URL,requestMusicUrl,requestAppleMusicApi}=';
+    if (!source.includes(binding)) throw new Error('Invalid source adapter binding');
+    return source.replace(binding, 'const {API_URL,requestMusicUrl:_ikunWireMusicUrl,requestAppleMusicApi}=') + `
+const _IKUN_CLIENT_QUALITIES = ${JSON.stringify(qualities)};
+async function requestMusicUrl(item, quality, sdk, originalItem = item) {
+  if (!_IKUN_CLIENT_QUALITIES.includes(quality)) throw new Error("Unsupported quality");
+  const result = await _ikunWireMusicUrl(item, quality === "atmos_pro" ? "vivid" : quality, sdk, originalItem);
+  return result && result.quality === "vivid" ? { ...result, quality: "atmos_pro" } : result;
+}
+`;
   }
   if (config.apiType === 'query' && config.appleSource === 'linglan' && platform === 'am') {
     return generateLinglanAppleSource(config, key, updateUrl);

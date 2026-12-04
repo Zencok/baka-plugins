@@ -1870,7 +1870,7 @@
         };
 
         const SOURCE_V2_QUALITIES = {
-            'ikun': { 'wy.js': ['128k','320k','flac','hires','atmos','atmos_plus','master','dolby','vivid'], 'qq.js': ['128k','320k','flac','hires','atmos','master','dolby'] },
+            'ikun': { 'wy.js': ['128k','320k','flac','hires','atmos','atmos_plus','master','dolby','atmos_pro'], 'qq.js': ['128k','320k','flac','hires','atmos','master','dolby'] },
             'linglan': { 'am.js': ['128k', '320k', 'flac', 'flac24bit', 'hires'] },
         };
 
@@ -1907,7 +1907,7 @@
             'flac24bit':  { label: 'FLAC 24bit', cls: 'q-hires' },
             'hires':      { label: 'Hi-Res',     cls: 'q-hires' },
             'dolby':      { label: 'Dolby',      cls: 'q-spatial' },
-            'vivid':      { label: 'Audio Vivid', cls: 'q-spatial' },
+            'atmos_pro':      { label: 'Audio Vivid', cls: 'q-spatial' },
             'atmos':      { label: 'Atmos',      cls: 'q-spatial' },
             'atmos_plus': { label: 'Atmos 2.0',  cls: 'q-spatial' },
             'master':     { label: 'Master',     cls: 'q-master' },
@@ -2170,7 +2170,7 @@
                 card.innerHTML = `
                     <div class="plugin-icon-circle" aria-hidden="true">${plugin.emoji}</div>
                     <div class="plugin-name">${plugin.name}</div>
-                    <div class="plugin-version">v${v2 ? (plugin.file === 'soda.js' ? '1.1.1' : plugin.file === 'kg.js' ? '1.1.1' : plugin.file === 'kw.js' ? '1.1.5' : plugin.file === 'mg.js' ? '1.0.7' : plugin.file === 'wy.js' ? '1.0.9' : plugin.file === 'am.js' ? '1.0.4' : plugin.file === 'qq.js' ? '1.0.9' : '1.0.5') : plugin.version}</div>
+                    <div class="plugin-version">v${v2 ? (plugin.file === 'soda.js' ? '1.1.1' : plugin.file === 'kg.js' ? '1.1.1' : plugin.file === 'kw.js' ? '1.1.5' : plugin.file === 'mg.js' ? '1.0.7' : plugin.file === 'wy.js' ? '1.1.0' : plugin.file === 'am.js' ? '1.0.4' : plugin.file === 'qq.js' ? '1.0.9' : '1.0.5') : plugin.version}</div>
                     <div class="plugin-badge ${plugin.requiresKey ? '' : 'free'}">${plugin.requiresKey ? '' : 'Free'}</div>
                     <button class="plugin-copy-btn">复制</button>
                     <div class="plugin-url-detail"></div>
