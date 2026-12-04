@@ -71,7 +71,7 @@ https://music.cwo.cc.cd/api/v2/subscription.json?source=ikun&key=YOUR_KEY
 
 - 全豆要、次合代的 QQ 提供标准、高品质和无损音质。
 - 星海的酷我仅提供无损音质，QQ 暂不开放 Hi-Res 和空间音频 Plus。
-- 聆澜的 QQ 支持母带；Apple Music 仅 V2 提供标准、高品质、无损、24-bit 无损和 Hi-Res。
+- 聆澜的 QQ 在 V1、V2 均提供标准、高品质、无损、24-bit 无损、Hi-Res、Atmos 和 Atmos 2.0，不提供母带；Apple Music 仅 V2 提供标准、高品质、无损、24-bit 无损和 Hi-Res。
 - OI 的酷狗支持母带，不提供空间音频 Plus；OI 各平台不提供 24-bit 无损档位。
 
 ### ikun 的坤音卡密

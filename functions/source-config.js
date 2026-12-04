@@ -94,7 +94,7 @@ const SOURCE_CONFIG = {
     },
     plugins: {
       'wy.js':  null,
-      'qq.js':  ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'master'],
+      'qq.js':  ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'atmos_plus'],
       'kg.js':  null,
       'kw.js':  null,
     }

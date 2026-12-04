@@ -130,6 +130,13 @@ test('ikun and query source adapters use direct SDK calls and encode identifiers
   await q.requestMusicUrl({ id: 'a&b/?' }, 'flac', q.sdk);
   assert.equal(new URL(q.calls[0].url).searchParams.get('songId'), 'a&b/?');
   assert.equal(new URL(q.calls[0].url).searchParams.get('source'), 'wy');
+  const qq = fixture(plugin.selectedSource({ source: 'linglan', key: 'test-key' }).config, 'qq', [{ code: 200, url: 'https://audio.test/qq-plus' }]);
+  assert.equal((await qq.requestMusicUrl({ songmid: '510240500' }, 'atmos_plus', qq.sdk)).url, 'https://audio.test/qq-plus');
+  const qqUrl = new URL(qq.calls[0].url);
+  assert.equal(qqUrl.searchParams.get('source'), 'tx');
+  assert.equal(qqUrl.searchParams.get('songId'), '510240500');
+  assert.equal(qqUrl.searchParams.get('quality'), 'atmos_plus');
+  assert.equal(qq.calls[0].headers['X-API-Key'], 'test-key');
 });
 test('lxmusic applies configured source mapping and auth header', async () => {
   const f = fixture({ url: 'https://api.test', apiType: 'lxmusic', authHeader: 'X-Token', sourceMap: { tx: 'qq' } }, 'qq', [{ code: 0, url: 'https://audio.test/lx' }]);
