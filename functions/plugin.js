@@ -538,3 +538,6 @@ exports.handler = async (event, context) => {
     };
   }
 };
+
+// EdgeOne bundles this generator directly instead of evaluating a source file.
+exports.generateRequestHandler = generateRequestHandler;

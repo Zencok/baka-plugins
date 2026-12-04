@@ -1,0 +1,13 @@
+{
+  "nodeVersion": "24.11.0",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "outputDirectory": "./dist",
+  "cloudFunctions": {
+    "includeFiles": [
+      "plugins/**",
+      "favicon.ico",
+      "404.html"
+    ]
+  }
+}
