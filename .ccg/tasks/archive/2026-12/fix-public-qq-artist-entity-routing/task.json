@@ -1,0 +1,10 @@
+{
+  "nextAction": "Archived; ready for requested publication",
+  "risk": "medium",
+  "id": "fix-public-qq-artist-entity-routing",
+  "status": "completed",
+  "complexity": "M",
+  "domain": "plugins",
+  "title": "Keep public QQ artist references out of song-detail lookup",
+  "currentPhase": "completed"
+}
