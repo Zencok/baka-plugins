@@ -1,0 +1,10 @@
+{
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Archived; ready for requested publication",
+  "id": "switch-qq-search-transports",
+  "status": "completed",
+  "risk": "medium",
+  "title": "Switch public and internal QQ music search transports separately",
+  "complexity": "L"
+}
