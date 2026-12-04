@@ -1,0 +1,10 @@
+{
+  "id": "normalize-plugin-version-numbering",
+  "title": "Use decimal patch rollover for plugins",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "currentPhase": "completed",
+  "nextAction": "Publish approved version and policy",
+  "createdAt": "2026-12-04T13:24:11.187224+00:00"
+}
