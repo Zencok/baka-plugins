@@ -29,6 +29,51 @@ function load(version, payload) {
   return { ...scope.qualityVectors, calls };
 }
 
+for (const [name, metadata, expected] of [
+  ['dolby', { db: { size: 4096, br: 768000 } }, ['dolby']],
+  ['vivid', { vi: { size: 8192, br: 2304000 } }, ['vivid']],
+  ['both extended tiers', { db: { size: 4096 }, vi: { size: '8192' } }, ['dolby', 'vivid']],
+  ['missing extended tiers', {}, []],
+  ['missing sizes', { db: {}, vi: { br: 2304000 } }, []],
+  ['null metadata', { db: null, vi: null }, []],
+  ...[0, '0', -1, '-1', null, undefined, '', ' ', 'invalid', NaN, Infinity, 'Infinity', true, [4096], {}]
+    .map((size, index) => [`invalid size ${index}`, { db: { size }, vi: { size } }, []]),
+]) {
+  test(`WY V2: ${name} requires authoritative positive finite sizes in list, batch and detail`, async () => {
+    const f = load(2, metadata);
+    const list = f.formatMusicItem({ id: 123, name: 'Fixture', ar: [], al: {}, ...metadata }).qualities;
+    const batch = f.extractWyQualityInfo(metadata);
+    const detail = await f.getMusicQualityInfo(123);
+    for (const [name, qualities] of [['list', list], ['batch', batch], ['detail', detail]]) {
+      assert.deepEqual(Object.keys(qualities).filter(key => ['dolby', 'vivid'].includes(key)).sort(), expected, name);
+      for (const key of expected) {
+        const audio = metadata[key === 'dolby' ? 'db' : 'vi'];
+        assert.equal(qualities[key].bitrate, audio.br || 1411000, `${name} ${key} bitrate`);
+        assert.equal(qualities[key].size, name === 'list' ? audio.size : `${(Number(audio.size) / 1024).toFixed(2)}KB`, `${name} ${key} size`);
+      }
+    }
+    assert.equal(f.calls.length, 1);
+  });
+}
+
+test('WY V2: extended metadata remains distinct from both atmospheric tiers', async () => {
+  const metadata = { db: { size: 4096 }, vi: { size: 8192 }, je: { size: 16384 }, sk: { size: 32768 } };
+  const f = load(2, metadata);
+  for (const qualities of [f.formatMusicItem({ id: 123, ...metadata }).qualities, f.extractWyQualityInfo(metadata), await f.getMusicQualityInfo(123)]) {
+    assert.deepEqual(Object.keys(qualities).sort(), ['atmos', 'atmos_plus', 'dolby', 'vivid']);
+    assert.equal(new Set(Object.values(qualities).map(value => value.size)).size, 4);
+  }
+});
+
+test('WY V2: privilege hints alone do not invent dolby or vivid availability', () => {
+  const f = load(2, {});
+  for (const maxBrLevel of ['dolby', 'vivid', 'dolby vivid', 'jymaster']) {
+    const result = f.formatMusicItem({ id: 123, privilege: { maxBrLevel } }).qualities;
+    assert.equal(Object.hasOwn(result, 'dolby'), false);
+    assert.equal(Object.hasOwn(result, 'vivid'), false);
+  }
+});
+
 for (const version of [1, 2]) {
   for (const [name, metadata, expected] of [
     ['jyeffect', { je: { size: 4000 } }, ['atmos']],

@@ -96,7 +96,7 @@ test("all seven V2 providers load with no Node/DOM/package globals and declare i
   for (const id of ids) {
     const { plugin } = load(id);
     assert.equal(plugin.manifest.id, "cc.baka." + id);
-    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.5" : id === "mg" ? "1.0.7" : id === "wy" ? "1.0.8" : id === "am" ? "1.0.4" : id === "qq" ? "1.0.8" : "1.0.5");
+    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.5" : id === "mg" ? "1.0.7" : id === "wy" ? "1.0.9" : id === "am" ? "1.0.4" : id === "qq" ? "1.0.9" : "1.0.5");
     assert.equal(plugin.manifest.sourceId, id + ".v1");
     assert.equal(plugin.manifest.author, "BakaMusic");
     for (const capability of plugin.manifest.capabilities) {

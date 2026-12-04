@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.0.8",
+  version: "1.0.9",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -483,7 +483,8 @@ function createOperations(sdk) {
     if (file.size_hires && file.size_hires !== 0) {
       qualities["hires"] = { size: file.size_hires, bitrate: 1536000 };
     }
-    if (file.size_dolby && file.size_dolby !== 0) {
+    if (["number", "string"].includes(typeof file.size_dolby) &&
+        Number.isFinite(Number(file.size_dolby)) && Number(file.size_dolby) > 0) {
       qualities["dolby"] = { size: file.size_dolby, bitrate: 1411000 };
     }
     // size_new: master / atmos / atmos_plus / vinyl / …

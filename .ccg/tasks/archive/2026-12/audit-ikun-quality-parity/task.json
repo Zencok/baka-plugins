@@ -1,0 +1,11 @@
+{
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "id": "audit-ikun-quality-parity",
+  "risk": "medium",
+  "status": "completed",
+  "complexity": "L",
+  "createdAt": "2026-12-04T10:49:24.7155646Z",
+  "title": "Align maintained ikun quality support with reference",
+  "nextAction": "Archived; ready for requested publication"
+}

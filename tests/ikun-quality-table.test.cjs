@@ -18,6 +18,12 @@ const labels = {
   '128k': '128K', '320k': '320K', flac: 'FLAC', hires: 'Hi-Res',
   dolby: 'Dolby', atmos: 'Atmos', atmos_plus: 'Atmos 2.0', master: 'Master',
 };
+labels.vivid = 'Audio Vivid';
+const v2Qualities = {
+  ...qualities,
+  wy: [...qualities.wy, 'dolby', 'vivid'],
+  qq: [...qualities.qq, 'dolby'],
+};
 
 function element(tagName = 'div') {
   let html = '';
@@ -95,8 +101,8 @@ for (const [platform, list] of Object.entries(qualities)) {
     assert.deepEqual(Array.from(page.SOURCE_QUALITIES.ikun[file]), list);
     assert.deepEqual(SOURCE_CONFIG.ikun.plugins[file], list);
     assert.deepEqual(await generatedQualities(1, platform), list);
-    assert.deepEqual(await generatedQualities(2, platform), list);
-    const expected = list.map(quality => platform === 'am' && quality === 'flac' ? 'ALAC' : labels[quality]);
+    assert.deepEqual(await generatedQualities(2, platform), v2Qualities[platform]);
+    const expected = v2Qualities[platform].map(quality => platform === 'am' && quality === 'flac' ? 'ALAC' : labels[quality]);
     assert.deepEqual(renderedLabels(rows[files.indexOf(file)]), expected);
   });
 }
@@ -111,6 +117,20 @@ test('ikun keeps existing Atmos 2.0 naming for WY while QQ/Kuwo do not advertise
     assert.equal(byPlatform[file].includes('Atmos 2.0'), false);
     assert.equal(byPlatform[file].includes('Master'), true);
   }
+});
+
+test('ikun V2-only quality overlay follows version switching without changing V1 or other sources', () => {
+  const page = qualityPage(1);
+  const rows = page.render('ikun');
+  assert.deepEqual(rows.map(renderedLabels), Object.entries(qualities).map(([platform, list]) =>
+    list.map(key => platform === 'am' && key === 'flac' ? 'ALAC' : labels[key])));
+  page.nodes.pluginApiVersion.value = '2';
+  for (const [platform, list] of Object.entries(v2Qualities)) {
+    assert.deepEqual(Array.from(page.sourceQualities('ikun')[platform + '.js']), list);
+  }
+  page.nodes.pluginApiVersion.value = '1';
+  const restored = page.render('ikun');
+  assert.equal(renderedLabels(restored[Array.from(page.sourcePlugins('ikun')).indexOf('wy.js')]).includes('Audio Vivid'), false);
 });
 
 const otherSourceLabels = {
