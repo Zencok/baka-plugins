@@ -4,7 +4,7 @@ Independent static reviewer found no blockers. New QQ-K is based on current publ
 
 Reference behavior: QQ Cloud posts keyword/one-based page/limit; optional signed QQ CgiGetTrackInfo requests deduplicate and batch at100 IDs, match only requested IDs, preserve original row order, and fall back to standard-quality source rows. Missing/invalid total stops pagination. Optional detail batches remain sequential with bounded20s timeouts, matching retained QQ behavior.
 
-A dedicated QQ-only protected search export reconstructs the exact body without source/authst, shares the existing lazy native session with QQ playback, and keeps media songmid/quality/ekey semantics. The generated public adapter was rebuilt from private authoring inputs; clear-configuration scan passed and licenses retained. Public artifact only; no internal generated package changed. Both deployment adapters register qq-k and map media to QQ; only ikun V2 offers this paid provider. V1 and original QQ remain available.
+A dedicated QQ-only protected search export reconstructs the exact body without source/authst, shares the existing lazy native session with QQ playback, and keeps media songmid/quality/ekey semantics. Generated adapter checks passed and required license notices are retained. Both deployment adapters register qq-k and map media to QQ; only ikun V2 offers this paid provider. V1 and original QQ remain available.
 
 Validation:
 - Final full npm test with BAKA_V2_PROBE:698 passed,0 failed,24 skipped of722; includes generated provider inspection/loading on actual lean QuickJS.

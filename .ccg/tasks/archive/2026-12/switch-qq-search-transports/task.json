@@ -5,6 +5,6 @@
   "id": "switch-qq-search-transports",
   "status": "completed",
   "risk": "medium",
-  "title": "Switch public and internal QQ music search transports separately",
+  "title": "Switch QQ music search to the 3g transport",
   "complexity": "L"
 }
