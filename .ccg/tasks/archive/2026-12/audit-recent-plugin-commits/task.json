@@ -1,0 +1,10 @@
+{
+  "id": "audit-recent-plugin-commits",
+  "title": "Review the latest four public commits and repair QQ search coverage",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Verified and ready for authorized Git publication"
+}

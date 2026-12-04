@@ -27,7 +27,7 @@ function load(platform, format, respond) {
   };
   vm.runInNewContext(source, context);
   const sdk = { settings: {}, text: { decodeHtml: decode },
-    bytes: { encode: value => Buffer.from(value).toString('hex') },
+    bytes: { encode: (value, encoding = 'utf8') => Buffer.from(value, encoding).toString('hex'), decode: (hex, encoding = 'utf8') => Buffer.from(hex, 'hex').toString(encoding) },
     crypto: { hash: (a, v) => crypto.createHash(a).update(Buffer.from(v, 'hex')).digest('hex') },
     log: { error() {}, warn() {}, debug() {}, info() {} },
     http: { request: async req => {

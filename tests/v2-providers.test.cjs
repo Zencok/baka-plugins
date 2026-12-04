@@ -96,7 +96,7 @@ test("all seven V2 providers load with no Node/DOM/package globals and declare i
   for (const id of ids) {
     const { plugin } = load(id);
     assert.equal(plugin.manifest.id, "cc.baka." + id);
-    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.5" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.0" : id === "am" ? "1.0.4" : id === "qq" ? "1.1.1" : "1.0.5");
+    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.5" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.0" : id === "am" ? "1.0.4" : id === "qq" ? "1.1.2" : "1.0.5");
     assert.equal(plugin.manifest.sourceId, id + ".v1");
     assert.equal(plugin.manifest.author, "BakaMusic");
     for (const capability of plugin.manifest.capabilities) {
@@ -117,7 +117,7 @@ test("all seven V2 providers load with no Node/DOM/package globals and declare i
 test("QQ playlist import uses public uniform_get_Dissinfo and advances source offsets across short pages", async () => {
   const { plugin } = load("qq");
   const { sdk, calls } = sdkFor((request, count) => {
-    assert.equal(request.url, "https://u.y.qq.com/cgi-bin/musicu.fcg");
+    assert.match(request.url, /^https:\/\/u\.y\.qq\.com\/cgi-bin\/musicu\.fcg\?sign=zzc[a-z0-9]+$/);
     const body = JSON.parse(request.body);
     assert.equal(body.req.module, "music.srfDissInfo.aiDissInfo");
     assert.equal(body.req.method, "uniform_get_Dissinfo");

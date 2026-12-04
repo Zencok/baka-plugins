@@ -191,7 +191,7 @@ function load(provider, version, respond) {
   if (version === 1) vm.runInContext(assignments, scope);
   const sdk = {
     settings: {}, log: { error() {}, warn() {}, info() {}, debug() {} },
-    bytes: { encode: value => Buffer.from(value).toString('hex') },
+    bytes: { encode: (value, encoding = 'utf8') => Buffer.from(value, encoding).toString('hex'), decode: (hex, encoding = 'utf8') => Buffer.from(hex, 'hex').toString(encoding) },
     crypto: { hash: (algorithm, value) => crypto.createHash(algorithm).update(Buffer.from(value, 'hex')).digest('hex') },
     http: { request: async request => ({ status: 200, headers: {}, body: JSON.stringify(await respond(request)) }) },
   };
