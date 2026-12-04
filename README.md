@@ -17,6 +17,8 @@ V2 是当前维护版本。V1 已归档，停止功能更新和问题修复；�
 | V2（推荐） | `/api/v2/subscription.json` | `/v2/plugins/qq.js` |
 | V1（归档） | `/api/subscription.json` | `/plugins/qq.js` |
 
+V1 订阅使用独立的 `format=.json` 参数，例如 `/api/subscription.json?source=xinghai&format=.json`；需要 Key 时使用 `?source=ikun&key=YOUR_KEY&format=.json`。
+
 V2 订阅也支持 `/api/v2/subscription`。`/api/subscription`、`/v1/api/subscription.json` 和 `/v1/plugins/` 保留为 V1 兼容入口。生产分发使用 HTTPS，V2 的 Key 和 source 参数不需要添加 `.json`。例如：
 
 ```text

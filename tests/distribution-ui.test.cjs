@@ -60,6 +60,7 @@ test('default UI advertises V2 and generates versioned V2 HTTPS distribution lin
   const url = new URL(result.subscription);
   assert.equal(url.protocol, 'https:');
   assert.equal(url.pathname, '/api/v2/subscription.json');
+  assert.equal(url.searchParams.has('format'), false);
   assert.equal(url.searchParams.get('key'), 'card&value/.json');
   assert.ok(result.plugins.some(value => new URL(value).pathname === '/v2/plugins/qq.js'));
   for (const value of result.plugins) {
@@ -74,11 +75,18 @@ test('default UI advertises V2 and generates versioned V2 HTTPS distribution lin
   }
 });
 
-test('V1 selection preserves original compatibility routes and retains old suffix convention', () => {
+test('V1 selection preserves original compatibility routes and uses a dedicated format parameter', () => {
   const result = page().generate('1', 'ikun', 'card&value');
   const url = new URL(result.subscription);
   assert.equal(url.pathname, '/api/subscription.json');
-  assert.equal(url.searchParams.get('key'), 'card&value.json');
+  assert.equal(url.searchParams.get('key'), 'card&value');
+  assert.equal(url.searchParams.get('source'), 'ikun');
+  assert.equal(url.searchParams.get('format'), '.json');
+  assert.ok(result.subscription.endsWith('&format=.json'));
+  const free = new URL(page().generate('1', 'xinghai').subscription);
+  assert.equal(free.searchParams.get('source'), 'xinghai');
+  assert.equal(free.searchParams.has('key'), false);
+  assert.equal(free.searchParams.get('format'), '.json');
   for (const value of result.plugins) assert.match(new URL(value).pathname, /^\/plugins\//);
   assert.ok(!result.plugins.some(value => new URL(value).pathname.endsWith('/soda.js')));
 });
