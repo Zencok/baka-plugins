@@ -6,6 +6,16 @@
   node_bundler = "zisi"
   included_files = ["plugins/**", "functions/**"]
 
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-store, no-cache, must-revalidate, max-age=0"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-store, no-cache, must-revalidate, max-age=0"
+
 # V2 APIs generate source/key-specific responses; never serve raw templates.
 [[redirects]]
   from = "/api/v2/subscription"

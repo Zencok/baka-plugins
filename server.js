@@ -111,6 +111,16 @@ app.get(['/v1/plugins/:plugin', '/v1/plugin/:plugin'], (req, res, next) =>
 
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 
+// The page bundles its scripts/styles inline; always send the current deployment.
+app.get(['/', '/index.html'], (req, res, next) => {
+  res.sendFile(path.join(__dirname, 'index.html'), {
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
+    headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+  }, err => { if (err) next(err); });
+});
+
 app.use(express.static(__dirname, { index: 'index.html', dotfiles: 'deny' }));
 
 app.use((req, res) => {
