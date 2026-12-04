@@ -63,6 +63,7 @@ test('default UI advertises V2 and generates versioned V2 HTTPS distribution lin
   assert.equal(url.searchParams.has('format'), false);
   assert.equal(url.searchParams.get('key'), 'card&value/.json');
   assert.ok(result.plugins.some(value => new URL(value).pathname === '/v2/plugins/qq.js'));
+  assert.ok(result.plugins.some(value => new URL(value).pathname === '/v2/plugins/qq-k.js'));
   for (const value of result.plugins) {
     const plugin = new URL(value);
     assert.equal(plugin.protocol, 'https:');
@@ -89,6 +90,14 @@ test('V1 selection preserves original compatibility routes and uses a dedicated 
   assert.equal(free.searchParams.get('format'), '.json');
   for (const value of result.plugins) assert.match(new URL(value).pathname, /^\/plugins\//);
   assert.ok(!result.plugins.some(value => new URL(value).pathname.endsWith('/soda.js')));
+  assert.ok(!result.plugins.some(value => new URL(value).pathname.endsWith('/qq-k.js')));
+});
+
+test('QQ-K webpage card is only offered by ikun V2', () => {
+  for (const [version, source, expected] of [['2', 'ikun', true], ['1', 'ikun', false], ['2', 'linglan', false], ['2', 'xinghai', false]]) {
+    const result = page().generate(version, source, 'fixture-key');
+    assert.equal(result.plugins.some(value => new URL(value).pathname.endsWith('/qq-k.js')), expected);
+  }
 });
 
 test('local development links keep the local HTTP origin', () => {

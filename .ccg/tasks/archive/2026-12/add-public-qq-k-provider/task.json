@@ -1,0 +1,10 @@
+{
+  "title": "Add public QQ Music K cloud-search provider",
+  "id": "add-public-qq-k-provider",
+  "risk": "high",
+  "currentPhase": "completed",
+  "domain": "plugins",
+  "status": "completed",
+  "complexity": "L",
+  "nextAction": "Archived; ready for requested publication"
+}

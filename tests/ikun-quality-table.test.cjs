@@ -23,6 +23,7 @@ const v2Qualities = {
   ...qualities,
   wy: [...qualities.wy, 'dolby', 'atmos_pro'],
   qq: [...qualities.qq, 'dolby'],
+  'qq-k': [...qualities.qq, 'dolby'],
 };
 
 function element(tagName = 'div') {
@@ -95,7 +96,7 @@ for (const [platform, list] of Object.entries(qualities)) {
     const rows = page.render('ikun');
     const files = Object.keys(qualities).map(id => id + '.js');
     assert.deepEqual(Array.from(page.SOURCE_PLUGINS.ikun), files);
-    assert.equal(rows.length, files.length);
+    assert.equal(rows.length, files.length + 1);
     assert.equal(page.nodes.qualitySection.classList.contains('visible'), true);
     const file = platform + '.js';
     assert.deepEqual(Array.from(page.SOURCE_QUALITIES.ikun[file]), list);

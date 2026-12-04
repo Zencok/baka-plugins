@@ -4,7 +4,7 @@ const path = require('node:path');
 const { SOURCE_CONFIG, FREE_PLUGINS, DEFAULT_SOURCE } = require('./source-config');
 const { generateSourceHandler } = require('./v2-source-handler');
 const { distributionBaseUrl } = require('./distribution-url');
-const PLATFORMS = ['am', 'wy', 'qq', 'kg', 'kw', 'mg', 'bilibili', 'soda'];
+const PLATFORMS = ['am', 'wy', 'qq', 'qq-k', 'kg', 'kw', 'mg', 'bilibili', 'soda'];
 // Independent V2 providers must not leak into the shared V1 free-plugin list.
 const V2_FREE_PLUGINS = [...FREE_PLUGINS, 'soda.js'];
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Cache-Control': 'private, no-store, no-transform', 'X-Content-Type-Options': 'nosniff' };
