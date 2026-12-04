@@ -2121,10 +2121,11 @@
             const v2 = document.getElementById('pluginApiVersion').value === '2';
             const query = new URLSearchParams({source: selectedSource.source});
             if (apiKey) query.set('key', apiKey);
-            // Only the original V1 client needs its historical URL convention.
+            // V1 clients require a .json ending without changing source or key.
+            if (!v2) query.set('format', '.json');
             const subscriptionUrl = v2
                 ? `${baseUrl}/api/v2/subscription.json?${query}`
-                : `${baseUrl}/api/subscription.json?${query}.json`;
+                : `${baseUrl}/api/subscription.json?${query}`;
 
             document.getElementById('subscriptionUrl').textContent = subscriptionUrl;
 

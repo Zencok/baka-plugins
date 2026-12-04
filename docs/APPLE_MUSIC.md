@@ -28,7 +28,7 @@ ikun 的 Apple Music 仅支持客户端 `320k`、`flac`、`hires`，不透传取
 客户端 `atmos_plus` 请求上游 `atmos`，响应反向转换为客户端词汇；QQ、酷我等其他平台的音质标识按原值透传。仅 QQ / 酷我透传非空 `ekey`。
 
 V2 使用 HTTPS 分发，订阅地址为 `/api/v2/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD`，独立插件为 `/v2/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD`，凭据参数为 `key`。V2 订阅也支持无扩展名的 `/api/v2/subscription`。
-V1 已归档，原有订阅地址 `/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD.json` 与独立插件地址 `/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD` 继续提供 V1。
+V1 已归档，原有订阅地址 `/api/subscription.json?source=ikun&key=YOUR_KUNYIN_CARD&format=.json` 与独立插件地址 `/plugins/am.js?source=ikun&key=YOUR_KUNYIN_CARD` 继续提供 V1。
 `/v1/api/subscription.json` 和 `/v1/plugins/` 保留为 V1 兼容入口；模板的归档目录不改变公开地址的版本含义。
 聆澜仅 V2 开放 AM，协议见下节；其他未适配音源不开放 AM。
 不要提交真实 Key 或含真实 Key 的插件产物；订阅下载链接本身包含凭据，应按私有配置处理。

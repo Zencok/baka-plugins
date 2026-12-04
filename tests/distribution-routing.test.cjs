@@ -22,7 +22,7 @@ test('V2 endpoints and legacy V1 endpoints retain distinct formats and secure up
     // Public subscription URLs are a version contract independent of where
     // the templates are stored. Exercise the exact source from the report.
     for (const [endpoint, apiVersion] of [
-      ['/api/subscription.json?source=xinghai', 1],
+      ['/api/subscription.json?source=xinghai&format=.json', 1],
       ['/api/v2/subscription.json?source=xinghai', 2],
     ]) {
       const response = await request(endpoint);

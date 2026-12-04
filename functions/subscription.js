@@ -2,9 +2,9 @@
  * BakaMusic 插件订阅接口
  * 功能: 按音源配置过滤插件，返回订阅 JSON
  *
- * BakaMusic 要求订阅 URL 以 .json 结尾:
- *   有 Key:  ?source=ikun&key=YOUR_KEY.json   (key 尾部带 .json)
- *   无 Key:  ?source=cihedai.json             (source 尾部带 .json)
+ * V1 subscription links end with a dedicated format=.json parameter:
+ *   ?source=ikun&key=YOUR_KEY&format=.json
+ *   ?source=cihedai&format=.json
  */
 
 const { pluginNames, readTemplate } = require('./v1-templates');
