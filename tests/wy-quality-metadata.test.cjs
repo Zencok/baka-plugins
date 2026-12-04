@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function load(version, payload) {
-  let source = fs.readFileSync(path.join(__dirname, version === 2 ? '../plugins' : '../v1/plugins', 'wy.js'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, version === 2 ? '../plugins' : '../plugins/v1', 'wy.js'), 'utf8');
   const exports = 'globalThis.qualityVectors = { formatMusicItem, extractWyQualityInfo, getMusicQualityInfo };';
   if (version === 2) source = source.replace(/return \{\s*search,/, exports + '\nreturn { search,');
   else source += '\n' + exports;

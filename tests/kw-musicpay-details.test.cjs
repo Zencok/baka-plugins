@@ -5,7 +5,7 @@ function fixture(format,rows){
  const axios={get:async(url,options={})=>({data:await invoke(url,options.params)})};axios.default=axios;
  const decode=s=>String(s).replace(/&amp;/g,'&');
  const scope={module:{exports:{}},exports:{},UPDATE_URL:'https://fixture.test/kw.js',Buffer,console:{error(){}},require:name=>name==='axios'?axios:name==='he'?{decode}:name==='buffer'?{Buffer}:{}};
- let source=fs.readFileSync(format==='v1'?'v1/plugins/kw.js':'plugins/kw.js','utf8');
+ let source=fs.readFileSync(format==='v1'?'plugins/v1/kw.js':'plugins/kw.js','utf8');
  if(format==='v1')source+='\nmodule.exports.__batch=getKuwoBatchDetails;';else source=source.replace('entity: (entity) =>', '__batch: getKuwoBatchDetails, entity: (entity) =>');
  vm.runInNewContext(source,scope);
  const sdk={settings:{},text:{decodeHtml:decode},bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex')},crypto:{hash:(a,v)=>crypto.createHash(a).update(Buffer.from(v,'hex')).digest('hex')},log:{error(){},warn(){},debug(){},info(){}},http:{request:async r=>({status:200,headers:{},body:JSON.stringify(await invoke(r.url))})}};

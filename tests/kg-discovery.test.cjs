@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const pluginPath = fs.existsSync(path.join(__dirname, 'kg.js')) ? path.join(__dirname, 'kg.js') : path.join(__dirname, '../v1/plugins/kg.js');
+const pluginPath = fs.existsSync(path.join(__dirname, 'kg.js')) ? path.join(__dirname, 'kg.js') : path.join(__dirname, '../plugins/v1/kg.js');
 function fixture({failure=false}={}) {
   const calls=[];
   const axios={

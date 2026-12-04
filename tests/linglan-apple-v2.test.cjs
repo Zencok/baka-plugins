@@ -9,9 +9,9 @@ const http = require('node:http');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
-const v1 = require('../v1/functions/plugin');
+const v1 = require('../functions/plugin');
 const v2 = require('../functions/v2-plugin');
-const subscription1 = require('../v1/functions/subscription');
+const subscription1 = require('../functions/subscription');
 const subscription2 = require('../functions/v2-subscription');
 const { SOURCE_CONFIG } = require('../functions/source-config');
 

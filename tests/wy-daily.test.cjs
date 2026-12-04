@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const http = require('node:http');
 const test = require('node:test');
-const source = fs.readFileSync(path.join(__dirname, '../v1/plugins/wy.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../plugins/v1/wy.js'), 'utf8');
 
 test('WY daily configuration, detail and import use personal connection over HTTP without changing source routing', async t => {
   const token = 'wy_' + 'a'.repeat(48), calls = [];

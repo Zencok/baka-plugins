@@ -12,7 +12,7 @@ const run = promisify(execFile);
 const probe = process.env.BAKA_V2_PROBE;
 const entity = { id: 'A'.repeat(32) };
 const sources = [1, 2].map(version => fs.readFileSync(path.join(__dirname,
-  version === 2 ? '../plugins' : '../v1/plugins', 'kg.js'), 'utf8'));
+  version === 2 ? '../plugins' : '../plugins/v1', 'kg.js'), 'utf8'));
 const quiet = { log() {}, error() {}, warn() {}, info() {}, debug() {} };
 const row = id => ({ id, content: 'first\\nsecond/nthird', user_name: 'Fixture',
   user_pic: '//fixture.test/avatar.jpg', reply_num: 39, replys: [], like: { likenum: 2 } });

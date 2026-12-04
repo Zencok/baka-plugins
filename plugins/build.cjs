@@ -6,7 +6,7 @@
 const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
-const root = path.resolve(__dirname, "../v1/plugins");
+const root = path.resolve(__dirname, "v1");
 const fakeCrypto = { MD5: () => ({ toString: () => "0".repeat(32) }) };
 function exportsOf(source) {
   const context = {

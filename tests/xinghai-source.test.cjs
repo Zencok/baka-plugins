@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { handler } = require('../v1/functions/plugin');
-const subscription = require('../v1/functions/subscription');
+const { handler } = require('../functions/plugin');
+const subscription = require('../functions/subscription');
 const { SOURCE_CONFIG } = require('../functions/source-config');
 
 const endpoint = 'https://yy.zddyr.top/lx/api/';
@@ -15,7 +15,7 @@ async function generated(file, get, DateImpl = Date, source = 'xinghai') {
     queryStringParameters: { source } }, {});
   assert.equal(response.statusCode, 200);
   new vm.Script(response.body);
-  const template = fs.readFileSync(path.join(__dirname, '../v1/plugins', file), 'utf8').split('// {{REQUEST_HANDLER}}');
+  const template = fs.readFileSync(path.join(__dirname, '../plugins/v1', file), 'utf8').split('// {{REQUEST_HANDLER}}');
   const code = response.body.slice(template[0].length, response.body.indexOf(template[1].slice(0, 80), template[0].length));
   const context = { axios_1: { default: { get } }, require, Date: DateImpl };
   vm.createContext(context);

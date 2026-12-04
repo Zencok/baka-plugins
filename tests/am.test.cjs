@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const { handler } = require('../v1/functions/plugin');
-const subscription = require('../v1/functions/subscription');
+const { handler } = require('../functions/plugin');
+const subscription = require('../functions/subscription');
 
 async function load(post, key = 'fixture-key') {
     const response = await handler({ httpMethod: 'GET', path: '/plugins/am.js',
@@ -19,7 +19,7 @@ async function load(post, key = 'fixture-key') {
 const plain = value => JSON.parse(JSON.stringify(value));
 
 test('template stays provider neutral and accepts a different injected adapter', async () => {
-    const template = fs.readFileSync(path.join(__dirname, '../v1/plugins/am.js'), 'utf8');
+    const template = fs.readFileSync(path.join(__dirname, '../plugins/v1/am.js'), 'utf8');
     assert.doesNotMatch(template, /ikun|wwwweb|authst/i);
     const sandbox = { module: { exports: {} }, require: () => ({}), Date,
         API_URL: 'https://other-provider.example', UPDATE_URL: 'https://plugins.example/am.js',

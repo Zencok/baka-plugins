@@ -102,11 +102,11 @@ app.get(['/plugins/:plugin', '/plugin/:plugin'], (req, res, next) =>
 );
 
 app.get(['/v1/api/subscription', '/v1/api/subscription.json'], (req, res, next) =>
-  callHandler(require('./v1/functions/subscription').handler, req, res).catch(next)
+  callHandler(subscriptionHandler, req, res).catch(next)
 );
 
 app.get(['/v1/plugins/:plugin', '/v1/plugin/:plugin'], (req, res, next) =>
-  callHandler(require('./v1/functions/plugin').handler, req, res).catch(next)
+  callHandler(pluginHandler, req, res).catch(next)
 );
 
 app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));

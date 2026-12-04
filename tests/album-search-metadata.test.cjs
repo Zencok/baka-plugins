@@ -7,7 +7,7 @@ const vm = require('node:vm');
 // Extract unchanged declarations from both distributed formats; exercise search
 // together with its actual mapper and count validator, without network fixtures.
 function load(format, id, names, mocks = {}) {
-  const file = path.join(__dirname, format === 'v2' ? '../plugins' : '../v1/plugins', id + '.js');
+  const file = path.join(__dirname, format === 'v2' ? '../plugins' : '../plugins/v1', id + '.js');
   const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   new vm.Script(source, { filename: file });
   const context = vm.createContext({
