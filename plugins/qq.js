@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.0",
+  version: "1.1.1",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -145,7 +145,7 @@ function pageResult(result, request) {
       end < items.length
         ? pageCursor(state.upstreamPage, end)
         : result.isEnd === false
-          ? pageCursor(state.upstreamPage + 1, 0)
+          ? pageCursor(result.nextPage || state.upstreamPage + 1, 0)
           : null,
   };
   const entity = result.sheetItem || result.albumItem || result.artistItem;
@@ -715,9 +715,13 @@ function createOperations(sdk) {
   }
 
   function getSearchId() {
-    let guid = "";
-    for (let i = 0; i < 32; i++) guid += Math.floor(Math.random() * 16).toString(16);
-    return guid.toUpperCase() + String(Math.floor(Math.random() * 100000)).padStart(5, "0");
+    const now = new Date();
+    const yearStart = new Date(now.getTime());
+    yearStart.setMonth(0, 1);
+    yearStart.setHours(0, 0, 0);
+    const elapsedSeconds = BigInt(Math.floor((now.getTime() - yearStart.getTime()) / 1000));
+    // Official Android anonymous-session branch: no SessionHelper UID, type 2.
+    return (elapsedSeconds * 2147483647n * 10n + 2n).toString();
   }
 
   async function searchBase(query, page, type) {
@@ -748,63 +752,114 @@ function createOperations(sdk) {
     };
   }
 
-  async function searchMusicDesktop(query, page) {
-    const body = {
-      comm: {
-        _channelid: "0",
-        _os_version: "6.2.9200-2",
-        ct: "19",
-        cv: "2151",
-        guid: "1F70E520B2EAA7D25E11760783C53CA9",
-        patch: "118",
-        psrf_access_token_expiresAt: 0,
-        psrf_qqaccess_token: "",
-        psrf_qqopenid: "",
-        psrf_qqunionid: "",
-        tmeAppID: "qqmusic",
-        tmeLoginType: 0,
-        uin: "0",
-        wid: "7223299733393904640",
-      },
-      "music.search.SearchCgiService": {
-        module: "music.search.SearchCgiService",
-        method: "DoSearchForQQMusicDesktop",
-        param: {
-          grp: 1,
-          num_per_page: pageSize,
-          page_num: page,
-          query,
-          remoteplace: "txt.newclient.top",
-          search_type: 0,
-          searchid: getSearchId(),
-        },
-      },
-    };
-    const sign = zzcSign(JSON.stringify(body));
-    const res = (
-      await http({
-        url: `https://u.y.qq.com/cgi-bin/musics.fcg?sign=${sign}`,
-        method: "POST",
-        data: body,
-        headers: mobileSearchHeaders,
-        timeout: 20000,
-      })
-    ).data;
-    const req = res?.["music.search.SearchCgiService"] ?? res?.req;
-    const data = req.data;
-    const meta = data.meta ?? {};
+  function legacySearchText(value) {
+    if (value == null || value === "") return "";
+    if (typeof value !== "string") throw new Error("Invalid QQ search text");
+    return stripHtml(sdk.bytes.decode(sdk.bytes.encode(value, "base64")));
+  }
+
+  function legacySearchSong(row) {
+    if (!row || typeof row !== "object" || !/^[1-9]\d*$/.test(String(row.gl)) ||
+        !Number.isSafeInteger(Number(row.gl)) ||
+        typeof row.songmid !== "string" || !row.songmid) {
+      throw new Error("Invalid QQ search song");
+    }
+    const size = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
     return {
-      isEnd: (meta.sum ?? meta.estimate_sum ?? 0) <= page * pageSize,
-      data: data.body?.song?.list ?? data.body?.item_song ?? [],
+      id: Number(row.gl),
+      songmid: row.songmid,
+      title: legacySearchText(row.info1),
+      singer: [{ id: row.singerid, mid: row.singermid, name: legacySearchText(row.info2) }],
+      albumid: row.albumid,
+      albummid: row.albummid,
+      albumname: legacySearchText(row.info3),
+      interval: size(row.playtime),
+      lyric: row.lyric,
+      mv: { vid: row.vid },
+      file: { media_mid: row.strMediaMid, size_128mp3: size(row.size128),
+        size_320mp3: size(row.size320), size_flac: size(row.flacsize) },
     };
   }
 
+  async function enrichSearchSongs(songs) {
+    // One bounded batch per source page; unavailable details must not hide search results.
+    const unique = [...new Map(songs.map(song => [song.songmid, song])).values()];
+    const details = new Map();
+    for (let begin = 0; begin < unique.length; begin += 100) {
+      const batch = unique.slice(begin, begin + 100);
+      try {
+        const response = (await httpPost("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+          comm: { ...TRACK_QUALITY_COMM, uin: 0 },
+          req: { module: "music.trackInfo.UniformRuleCtrl", method: "CgiGetTrackInfo",
+            param: { types: batch.map(() => 1), ids: batch.map(song => Number(song.id)),
+              mids: batch.map(song => song.songmid), ctx: 0 } },
+        }, { headers, timeout: 20000 })).data;
+        if (response?.code !== 0 || response?.req?.code !== 0 ||
+            !Array.isArray(response.req.data?.tracks)) continue;
+        for (const track of response.req.data.tracks) {
+          if (track && typeof track.mid === "string") details.set(track.mid, track);
+        }
+      } catch (_) { /* Basic search metadata remains available. */ }
+    }
+    return songs.map(song => {
+      const detail = details.get(song.songmid);
+      if (!detail || String(detail.id) !== String(song.id)) return song;
+      const merged = { ...song, ...detail, id: song.id, mid: song.songmid, songmid: song.songmid,
+        title: detail.title || detail.name || song.title,
+        singer: Array.isArray(detail.singer) && detail.singer.length ? detail.singer : song.singer,
+        albumid: detail.album?.id ?? song.albumid,
+        albummid: detail.album?.mid || song.albummid,
+        albumname: detail.album?.title || song.albumname,
+        interval: Number.isFinite(detail.interval) && detail.interval >= 0 ? detail.interval : song.interval,
+        mv: detail.mv || song.mv,
+        file: { ...song.file, ...detail.file } };
+      try {
+        formatMusicItem(merged);
+        return merged;
+      } catch (_) {
+        return song;
+      }
+    });
+  }
+
   async function searchMusic(query, page) {
-    const songs = await searchMusicDesktop(query, page);
-    return {
-      isEnd: songs.isEnd,
-      data: songs.data.map(formatMusicItem),
-    };
+    const perPage = 15;
+    const encodedQuery = sdk.bytes.decode(sdk.bytes.encode(String(query)), "base64");
+    const xml = '<?xml version="1.0" encoding="utf-8"?><root>' +
+      '<cid>205360860</cid><query>' + encodedQuery + '</query><tab>0</tab>' +
+      '<page>' + page + '</page><pagesize>' + perPage + '</pagesize>' +
+      '<sin>' + ((page - 1) * perPage) + '</sin><ein>' + (page * perPage - 1) + '</ein>' +
+      '<uid>0</uid><sid></sid><qq>0</qq><authst></authst><highlight>0</highlight>' +
+      '<cat>2</cat><grp>1</grp><multi_zhida>1</multi_zhida><sem>0</sem>' +
+      '<searchid>' + getSearchId() + '</searchid></root>';
+    const response = await httpPost("https://c.y.qq.com/3gmusic/fcgi-bin/3g_search_tab_json", xml, {
+      responseType: "arraybuffer", timeout: 20000,
+      headers: { "Content-Type": "text/xml; charset=utf-8", Referer: "https://y.qq.com/" },
+    });
+    let result;
+    try {
+      const bytes = response.data;
+      // Binary replies carry a private five-byte prefix before their zlib stream.
+      const compressed = bytes.length > 6 && bytes[5] === 0x78 &&
+        ((bytes[5] << 8) + bytes[6]) % 31 === 0;
+      result = JSON.parse(compressed ? inflate(bytes.slice(5), { to: "string" }) : bytes.toString());
+    } catch (_) {
+      throw new Error("Invalid QQ search response; retry later");
+    }
+    const meta = result?.meta;
+    const rows = result?.body?.item_song;
+    if (result?.code !== 0 || meta?.ret !== 0 || !Array.isArray(rows)) {
+      throw new Error("QQ search is temporarily unavailable; retry later");
+    }
+    const nextPage = Number(meta.nextpage);
+    if (!Number.isSafeInteger(nextPage) || (nextPage !== -1 && nextPage <= page) ||
+        (rows.length === 0 && nextPage !== -1)) {
+      throw new Error("Invalid QQ search pagination; retry later");
+    }
+    const songs = await enrichSearchSongs(rows.map(legacySearchSong));
+    const total = playlistSheetItem({}, meta.sum).worksNum;
+    return { isEnd: nextPage === -1, nextPage, ...(total == null ? {} : { total }),
+      data: songs.map(formatMusicItem) };
   }
 
   async function searchAlbum(query, page) {

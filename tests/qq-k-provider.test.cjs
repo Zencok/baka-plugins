@@ -58,14 +58,17 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   // The entire official implementation outside the replaced music search is retained.
   const originalTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8').replace(/\r\n/g, '\n');
   const cloudTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq-k.js'), 'utf8').replace(/\r\n/g, '\n');
-  const originalSearch = originalTemplate.slice(originalTemplate.indexOf('  async function searchMusic(query, page) {'), originalTemplate.indexOf('\n  async function searchAlbum'));
-  const restored = cloudTemplate
-    .replace(/  function cloudText\(row, key\) \{[\s\S]*?(?=\n  async function searchAlbum)/, originalSearch)
+  const stripMusicSearch = source => source.replace(
+    /  (?:function legacySearchText\(|async function searchMusicDesktop\()[\s\S]*?(?=\n  async function searchAlbum)/,
+    '  // Source-specific music search implementation.\n',
+  ).replace(/  function getSearchId\(\) \{[\s\S]*?\n  \}/, '  // Source-specific search ID.\n')
+    .replace('pageCursor(result.nextPage || state.upstreamPage + 1, 0)', 'pageCursor(state.upstreamPage + 1, 0)');
+  const restored = stripMusicSearch(cloudTemplate)
     .replaceAll('cc.baka.qq-k', 'cc.baka.qq')
     .replace('"qq-k.v1"', '"qq.v1"')
     .replace('name: "QQ\u97f3\u4e50[K]"', 'name: "QQ\u97f3\u4e50"')
-    .replace('version: "1.0.0"', 'version: "1.1.0"');
-  assert.equal(restored, originalTemplate);
+    .replace('version: "1.0.0"', `version: "${original.module.exports.manifest.version}"`);
+  assert.equal(restored, stripMusicSearch(originalTemplate));
 
 });
 
