@@ -15,5 +15,8 @@ const templates = {
 exports.pluginNames = Object.freeze(Object.keys(templates));
 exports.readTemplate = name => {
   if (!Object.hasOwn(templates, name)) throw new Error('Unknown V1 template');
+  if (process.env.IN_EDGE_ONE) {
+    return fs.readFileSync(path.join('included_files', 'plugins', 'v1', name), 'utf8');
+  }
   return templates[name]();
 };
