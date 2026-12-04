@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.0",
+  version: "1.0.1",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -297,6 +297,26 @@ function createOperations(sdk) {
       (parts.length > 1 ? "#" + parts.slice(1).join("#") : "")
     );
   }
+  function signedMusicuUrl(url, body) {
+    if (!/^https?:\/\/[^/?#]+\/cgi-bin\/musicu\.fcg(?:[?#]|$)/i.test(url)) return url;
+    const hashAt = url.indexOf("#");
+    const fragment = hashAt < 0 ? "" : url.slice(hashAt);
+    const base = hashAt < 0 ? url : url.slice(0, hashAt);
+    const questionAt = base.indexOf("?");
+    const path = questionAt < 0 ? base : base.slice(0, questionAt);
+    const pairs = questionAt < 0 ? [] : base.slice(questionAt + 1).split("&").filter(Boolean);
+    let payload = body;
+    if (payload == null) {
+      const data = pairs.find(pair => decodeURIComponent(pair.split("=", 1)[0]) === "data");
+      if (data) payload = decodeURIComponent(data.slice(data.indexOf("=") + 1).replace(/\+/g, " "));
+    }
+    if (typeof payload !== "string" || !payload.length)
+      throw new Error("QQ RPC request has no signable JSON data");
+    const unsigned = pairs.filter(pair => decodeURIComponent(pair.split("=", 1)[0]) !== "sign");
+    unsigned.push("sign=" + encodeURIComponent(zzcSign(payload)));
+    return path + "?" + unsigned.join("&") + fragment;
+  }
+
   async function http(options) {
     if (typeof options === "string") options = { url: options };
     const request = {
@@ -317,6 +337,7 @@ function createOperations(sdk) {
         request.headers["Content-Type"] = "application/json";
       }
     }
+    request.url = signedMusicuUrl(request.url, request.body);
     const response = await sdk.http.request(request);
     if (response.status < 200 || response.status >= 300) {
       const error = Object.assign(new Error("Provider request failed (" + response.status + ")"), {
@@ -715,37 +736,44 @@ function createOperations(sdk) {
   }
 
   function getSearchId() {
-    let guid = "";
-    for (let i = 0; i < 32; i++) guid += Math.floor(Math.random() * 16).toString(16);
-    return guid.toUpperCase() + String(Math.floor(Math.random() * 100000)).padStart(5, "0");
+    const now = new Date();
+    const yearStart = new Date(now.getTime());
+    yearStart.setMonth(0, 1);
+    yearStart.setHours(0, 0, 0);
+    const elapsedSeconds = BigInt(Math.floor((now.getTime() - yearStart.getTime()) / 1000));
+    // Official Android anonymous-session branch: no SessionHelper UID, type 2.
+    return (elapsedSeconds * 2147483647n * 10n + 2n).toString();
   }
 
   async function searchBase(query, page, type) {
-    const res = (
-      await http({
-        url: "https://u.y.qq.com/cgi-bin/musicu.fcg",
-        method: "POST",
-        data: {
-          req_1: {
-            method: "DoSearchForQQMusicDesktop",
-            module: "music.search.SearchCgiService",
-            param: {
-              num_per_page: pageSize,
-              page_num: page,
-              query: query,
-              search_type: type,
-            },
-          },
+    const body = {
+      req_1: {
+        method: "DoSearchForQQMusicDesktop",
+        module: "music.search.SearchCgiService",
+        param: {
+          num_per_page: pageSize, page_num: page, query, search_type: type,
+          searchid: getSearchId(),
         },
-        headers: headers,
-        xsrfCookieName: "XSRF-TOKEN",
-        withCredentials: true,
-      })
-    ).data;
-    return {
-      isEnd: res.req_1.data.meta.sum <= page * pageSize,
-      data: res.req_1.data.body[searchTypeMap[type]].list,
+      },
     };
+    const res = (await http({
+      url: `https://u.y.qq.com/cgi-bin/musics.fcg?sign=${zzcSign(JSON.stringify(body))}`,
+      method: "POST", data: body, headers, timeout: 20000,
+    })).data;
+    const req = res?.req_1, meta = req?.data?.meta;
+    const rows = req?.data?.body?.[searchTypeMap[type]]?.list;
+    if ((res?.code != null && res.code !== 0) ||
+        (req?.code != null && req.code !== 0) ||
+        (meta?.ret != null && meta.ret !== 0) || !Array.isArray(rows)) {
+      throw new Error("QQ desktop search unavailable; retry later");
+    }
+    const total = playlistSheetItem({}, meta?.sum).worksNum;
+    const next = meta?.nextpage == null ? undefined : Number(meta.nextpage);
+    if (next != null && (!Number.isSafeInteger(next) || (next !== -1 && (next <= page || next > 10000))))
+      throw new Error("Invalid QQ desktop search pagination; retry later");
+    const isEnd = next != null ? next === -1 : total != null ? page * pageSize >= total : rows.length < pageSize;
+    return { isEnd, data: rows, ...(next > 0 ? { nextPage: next } : {}),
+      ...(total == null ? {} : { total }) };
   }
 
   async function searchMusicDesktop(query, page) {
@@ -891,7 +919,7 @@ function createOperations(sdk) {
   async function searchArtist(query, page) {
     const artists = await searchBase(query, page, 1);
     return {
-      isEnd: artists.isEnd,
+      ...artists,
       data: artists.data.map(formatArtistItem),
     };
   }

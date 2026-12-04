@@ -1,0 +1,2 @@
+# Requirements
+Review e36a180, 7e5138f, 328a41f and 31eac0e, including source adapters, QQ and QQ-K, quality mapping, artist identity, tests and documentation. Verify official anonymous SearchId against Java Calendar. Use real type responses to complete QQ 3g music/album/playlist/lyric searches while preserving desktop artists and QQ-K cloud search. Remove unrelated implementation details from public documentation.

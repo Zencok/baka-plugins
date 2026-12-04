@@ -19,8 +19,8 @@ const body = (rows = [row()], nextpage = -1) => ({ code: 0,
   meta: { ret: 0, nextpage, sum: 600, perpage: 15 }, body: { item_song: rows } });
 const cursorState = cursor => JSON.parse(decodeURIComponent(JSON.parse(cursor.slice(4)).cursor.slice(3)));
 
-test('QQ search ID follows official anonymous Android year-second formula with exact 64-bit arithmetic', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8');
+for (const providerFile of ['qq.js', 'qq-k.js']) test(`${providerFile} search ID follows official anonymous Android year-second formula with exact 64-bit arithmetic`, () => {
+  const source = fs.readFileSync(path.join(__dirname, '../plugins', providerFile), 'utf8');
   const declaration = source.match(/  function getSearchId\(\) \{[\s\S]*?\n  \}/)[0];
   const vectors = [
     [[2026, 0, 1, 0, 0, 0, 999], '2'],
@@ -57,7 +57,7 @@ function fixture(reply = body(), options = {}) {
     text: { decodeHtml: text => text.replace(/&amp;/g, '&') },
     http: { request: async request => {
       calls.push(request);
-      if (request.url.includes('musicu.fcg')) {
+      if (/music[us]\.fcg/.test(request.url)) {
         const data = JSON.parse(request.body);
         if (data.req_1) return { status: 200, body: JSON.stringify({ req_1: { data: {
           meta: { sum: 1 }, body: { singer: { list: [{ singerID: 4558, singerName: '周杰伦' }] } },
@@ -162,7 +162,7 @@ test('QQ 3g detail batches are bounded and deduplicated without losing source ro
   } while (cursor);
   assert.equal(ids.length, 206); assert.equal(ids[205], 1);
   // Local slices refetch their original page, each with bounded detail batches.
-  for (const request of f.calls.filter(request => request.url.includes('musicu.fcg')))
+  for (const request of f.calls.filter(request => /music[us]\.fcg/.test(request.url)))
     sizes.push(JSON.parse(request.body).req.param.mids.length);
   assert.deepEqual(sizes, [100, 100, 5, 100, 100, 5, 100, 100, 5]);
 });
@@ -196,7 +196,7 @@ test('QQ artist search keeps its supported official route', async () => {
   const f = fixture(); const result = await f.search({ kind: 'artist' });
   assert.equal(result.items[0].id, 4558);
   assert.equal(f.calls.length, 1);
-  assert.equal(f.calls[0].url, 'https://u.y.qq.com/cgi-bin/musicu.fcg');
+  assert.match(f.calls[0].url, /^https:\/\/u\.y\.qq\.com\/cgi-bin\/musics\.fcg\?sign=zzc/);
   assert.equal(JSON.parse(f.calls[0].body).req_1.param.search_type, 1);
 });
 
@@ -241,4 +241,47 @@ test('QQ 3g compressed wire and full detail batch execute through native QuickJS
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('QQ 3g album search maps original IDs/date/Base64 text without fabricating a missing count', async () => {
+  const f=fixture({code:0,meta:{ret:0,nextpage:2,sum:40},body:{item_album:[{
+    id:8220,albummid:'albumMid',name:base64('<em>Album</em>'),singer:base64('Artist'),
+    description:base64('Description'),publish_date:'2003-07-31',pic:'https://image.test/a?x=1&amp;y=2'
+  }]}});
+  const page=await f.search({kind:'album'});const item=page.items[0];
+  assert.match(f.calls[0].body,/<tab>2<\/tab>/);assert.equal(f.calls.length,1);
+  assert.equal(item.id,8220);assert.equal(item.albumMID,'albumMid');assert.equal(item.title,'Album');
+  assert.equal(item.artist,'Artist');assert.equal(item.date,'2003-07-31');assert.equal(item.worksNum,undefined);
+  assert.equal(item.artwork,'https://image.test/a?x=1&y=2');assert.ok(page.nextCursor);
+});
+
+test('QQ 3g playlist search maps creator, cover, zero/count and respects short-page continuation',async()=>{
+  const f=fixture({code:0,meta:{ret:0,nextpage:2,sum:100},body:{item_songlist:[0,99].map((songnum,i)=>({
+    dissid:String(i+1),dissname:base64('Playlist'),nickname:base64('Creator'),
+    logo:'https://image.test/p?a=1&amp;b=2',songnum,listennum:1000,description:base64('Intro'),createtime:'2026-01-01'
+  }))}});
+  const page=await f.search({kind:'sheet',limit:30});assert.match(f.calls[0].body,/<tab>3<\/tab>/);
+  assert.equal(f.calls.length,1);assert.deepEqual(Array.from(page.items,x=>x.worksNum),[0,99]);
+  assert.equal(page.items[0].artist,'Creator');assert.equal(page.items[0].title,'Playlist');
+  assert.equal(page.items[0].description,'Intro');assert.equal(page.items[0].artwork,'https://image.test/p?a=1&b=2');
+  assert.ok(page.nextCursor);assert.equal(cursorState(page.nextCursor).upstreamPage,2);
+});
+
+test('QQ 3g lyric search keeps decoded full lyrics and batches the same full detail enrichment',async()=>{
+  const song={...row(),content:base64('<em>line</em>\\nnext'),lyric:'plain matching snippet'};
+  const f=fixture(body([song]));const page=await f.search({kind:'lyric'});
+  assert.match(f.calls[0].body,/<tab>7<\/tab>/);assert.equal(f.calls.length,2);
+  assert.equal(page.items[0].rawLrcTxt,'line\nnext');assert.equal(page.items[0].lrc,'plain matching snippet');
+  assert.ok(page.items[0].qualities.flac);
+});
+
+
+test('QQ desktop artist business errors cannot masquerade as an empty successful result', async()=>{
+ // Use the exported provider with a source-shaped desktop business rejection.
+ const context={module:{exports:{}}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../plugins/qq.js'),'utf8'),context);
+ const sdk={crypto:{hash:(a,h)=>crypto.createHash(a).update(Buffer.from(h,'hex')).digest('hex')},
+ bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex'),decode:(h,e='utf8')=>Buffer.from(h,'hex').toString(e)},
+ http:{request:async()=>({status:200,body:JSON.stringify({code:0,req_1:{code:2001,data:{meta:{sum:0},body:{singer:{list:[]}}}}})})}};
+ await assert.rejects(context.module.exports.handlers.search({query:'Artist',kind:'artist',limit:20},sdk),/desktop search unavailable/);
 });

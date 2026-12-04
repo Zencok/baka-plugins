@@ -345,7 +345,7 @@ test('public V2 album handlers preserve search count/date through SDK HTTP and p
       size: 12, pub: '2005-11-01', publicTime: '2005-11-01', publishTime: Date.UTC(2005, 10, 1) };
     const host = sdk(request => {
       calls.push(request);
-      if (id === 'qq') return { req_1: { data: { meta: { sum: 40 }, body: { album: { list: [row] } } } } };
+      if (id === 'qq') return { dataHex: Buffer.from(JSON.stringify({ code: 0, meta: { ret: 0, nextpage: 2, sum: 40 }, body: { item_album: [{ id: 1, albummid: 'album', name: Buffer.from('Album').toString('base64'), singer: Buffer.from('Singer').toString('base64'), publish_date: '2005-11-01' }] } })).toString('hex') };
       if (id === 'wy') return { result: { albumCount: 40, albums: [row] } };
       return { PN: 0, RN: 20, TOTAL: 40, albumlist: [row] };
     });
@@ -354,7 +354,7 @@ test('public V2 album handlers preserve search count/date through SDK HTTP and p
     const plugin = load(id, id === 'wy' ? { getParamsAndEnc: x => ({ params: x, encSecKey: 'fixture' }) } : {});
     const result = await plugin.handlers.search({ query: 'Album', kind: 'album', limit: 20 }, host);
     assert.equal(calls.length, 1, id);
-    assert.equal(result.items[0].worksNum, 12, id);
+    assert.equal(result.items[0].worksNum, id === 'qq' ? undefined : 12, id);
     assert.equal(result.items[0].date, '2005-11-01', id);
     assert.ok(result.nextCursor, id);
   }

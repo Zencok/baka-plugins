@@ -27,13 +27,16 @@ function load(format, id, names, mocks = {}) {
 }
 
 for (const format of ['', 'v2']) {
-  for (const [id, countKey, dateKey] of [['kw', 'musiccnt', 'pub'], ['qq', 'song_count', 'publicTime'], ['wy', 'size', 'publishTime']]) {
+  for (const [id, countKey, dateKey] of [['kw', 'musiccnt', 'pub'], ['qq', format === 'v2' ? 'songnum' : 'song_count', format === 'v2' ? 'publish_date' : 'publicTime'], ['wy', 'size', 'publishTime']]) {
     test(`${format || 'v1'}/${id}: album search keeps authoritative totals and dates`, async () => {
       for (const count of [12, '12', 0, '0', undefined, null, '', -1, 1.5, 'bad', false]) {
         const row = { id: 1, albumid: 1, albumID: 1, name: 'Album', albumName: 'Album', artist: { name: 'Singer' }, pic: '', img: 'cover', [countKey]: count, [dateKey]: id === 'wy' ? Date.UTC(2005, 10, 1) : '2005-11-01' };
         const response = { result: { albumCount: 100, albums: [row] } };
         const context = load(format, id, ['formatAlbumItem', 'searchAlbum'], {
           artworkShort2Long: x => x,
+          legacySearchText: x => x || '',
+          getQqCoverUrl: () => 'https://image.test/album',
+          searchLegacy: async () => ({ isEnd: false, data: [row] }),
           searchBase: async () => id === 'wy' ? response : { isEnd: false, data: [row] },
           axios_1: { default: async () => ({ data: { PN: 0, RN: 20, TOTAL: 100, albumlist: [row] } }) },
           http: async () => ({ data: { PN: 0, RN: 20, TOTAL: 100, albumlist: [row] } }),

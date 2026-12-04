@@ -14,7 +14,7 @@ for (let index = 0; index < providers.length; index++) {
     const entries = JSON.parse(sub.body).plugins;
     const entry = entries.find(item => item.id === 'cc.baka.qq-k');
     assert.equal(entry.name, 'QQ音乐[K]');
-    assert.equal(entry.version, '1.0.0');
+    assert.equal(entry.version, '1.0.1');
     assert.ok(entries.some(item => item.id === 'cc.baka.qq'));
     const url = new URL(entry.url);
     assert.equal(url.pathname, '/v2/plugins/qq-k.js');

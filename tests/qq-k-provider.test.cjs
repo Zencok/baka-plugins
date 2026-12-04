@@ -47,7 +47,7 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   assert.equal(manifest.id, 'cc.baka.qq-k');
   assert.equal(manifest.sourceId, 'qq-k.v1');
   assert.equal(manifest.name, 'QQ\u97f3\u4e50[K]');
-  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.version, '1.0.1');
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.opened, []);
   const original = { module: { exports: {} } };
@@ -55,19 +55,23 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   assert.deepEqual(plain(manifest.capabilities), plain(original.module.exports.manifest.capabilities));
   assert.deepEqual(plain(manifest.supportedSearchType), ['music', 'album', 'sheet', 'artist', 'lyric']);
   assert.equal(f.source.includes('"cc.baka.qq"'), false);
-  // The entire official implementation outside the replaced music search is retained.
+  // The shared implementation outside independently maintained search routes is retained.
   const originalTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8').replace(/\r\n/g, '\n');
   const cloudTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq-k.js'), 'utf8').replace(/\r\n/g, '\n');
   const stripMusicSearch = source => source.replace(
     /  (?:function legacySearchText\(|async function searchMusicDesktop\()[\s\S]*?(?=\n  async function searchAlbum)/,
     '  // Source-specific music search implementation.\n',
-  ).replace(/  function getSearchId\(\) \{[\s\S]*?\n  \}/, '  // Source-specific search ID.\n')
+  ).replace(/  async function searchAlbum\([\s\S]*?(?=\n  async function searchArtist)/,
+    '  // Source-specific album search.\n')
+    .replace(/  async function searchMusicSheet\([\s\S]*?(?=\n  function normalizeRequestedVideoHeight)/,
+      '  // Source-specific playlist and lyric search.\n')
+    .replace(/  function getSearchId\(\) \{[\s\S]*?\n  \}/, '  // Source-specific search ID.\n')
     .replace('pageCursor(result.nextPage || state.upstreamPage + 1, 0)', 'pageCursor(state.upstreamPage + 1, 0)');
   const restored = stripMusicSearch(cloudTemplate)
     .replaceAll('cc.baka.qq-k', 'cc.baka.qq')
     .replace('"qq-k.v1"', '"qq.v1"')
     .replace('name: "QQ\u97f3\u4e50[K]"', 'name: "QQ\u97f3\u4e50"')
-    .replace('version: "1.0.0"', `version: "${original.module.exports.manifest.version}"`);
+    .replace('version: "1.0.1"', `version: "${original.module.exports.manifest.version}"`);
   assert.equal(restored, stripMusicSearch(originalTemplate));
 
 });
