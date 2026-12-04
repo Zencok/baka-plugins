@@ -1,4 +1,4 @@
 # Plan
-1. Public worker owns QQ3g provider+search tests; internal worker owns e.y QQ provider+tests and local task.
-2. Root owns public release-table assertions, QQ-K parity regression adjustment (QQ-K cloud search retained), original research document addition, task archives/review and explicit atomic commits per repository.
-3. Both workers locally probe original endpoints; combine evidence, run focused/full suites and native QuickJS, read-only review. Preserve baseline dirty public spec and unrelated outputs. No Claude.
+1. Implement and verify the QQ 3g request, response decoder and song mapping.
+2. Batch supplementary song details, preserving native identities, order and fallback metadata.
+3. Validate search pagination, independent QQ-K behavior, current release descriptions and native SDK admission.
