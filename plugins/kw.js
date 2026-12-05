@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.5",
+  version: "1.1.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2113,29 +2113,30 @@ function createOperations(sdk) {
     }));
   }
 
-  function getTopListDetail(topListItem) {
-    return httpGet(`http://kbangserver.kuwo.cn/ksong.s`, {
+  async function getTopListDetail(topListItem, page = 1) {
+    const sourceSize = 100;
+    const { data } = await httpGet("https://kbangserver.kuwo.cn/ksong.s", {
       params: {
-        from: "pc",
-        fmt: "json",
-        pn: 0,
-        rn: 80,
-        type: "bang",
-        data: "content",
-        id: topListItem.id,
-        show_copyright_off: 0,
-        pcmp4: 1,
-        isbang: 1,
-        userid: 0,
-        httpStatus: 1,
+        from: "pc", fmt: "json", pn: page - 1, rn: sourceSize,
+        type: "bang", data: "content", id: topListItem.id,
+        show_copyright_off: 0, pcmp4: 1, isbang: 1, userid: 0, httpStatus: 1,
       },
-    }).then((res) => {
-      return enrichKuwoMusicItems(res.data.musiclist.map(formatKuwoPlaylistItem)).then(
-        (musicList) => {
-          return { ...topListItem, musicList: musicList };
-        },
-      );
     });
+    if (!Array.isArray(data?.musiclist) || data.musiclist.length > sourceSize) {
+      throw new Error("Kuwo chart response is unavailable; retry this chart");
+    }
+    const total = playlistSheetItem({}, data.num).worksNum;
+    const offset = (page - 1) * sourceSize;
+    if (total != null && data.musiclist.length !== Math.min(sourceSize, Math.max(0, total - offset))) {
+      throw new Error("Kuwo chart page is incomplete; retry this chart");
+    }
+    const musicList = await enrichKuwoMusicItems(data.musiclist.map(formatKuwoPlaylistItem));
+    return {
+      musicList,
+      isEnd: total == null ? data.musiclist.length < sourceSize : offset + data.musiclist.length >= total,
+      ...(total == null ? {} : { total }),
+      sheetItem: playlistSheetItem({ ...topListItem }, total),
+    };
   }
 
   async function getMusicComments(musicItem, page = 1, request = {}) {
