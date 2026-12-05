@@ -369,7 +369,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
       ? { am: '0.1.2', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
-      : { am: '1.0.4', wy: '1.1.0', qq: '1.1.4', kg: '1.1.1', kw: '1.1.5' };
+      : { am: '1.0.4', wy: '1.1.0', qq: '1.1.4', kg: '1.1.1', kw: '1.1.6' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);

@@ -1,0 +1,10 @@
+{
+  "id": "fix-public-kw-chart-pagination",
+  "title": "Continue public Kuwo charts beyond their first 80 songs",
+  "complexity": "M",
+  "risk": "medium",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "Committed public V2 fix; publication not requested",
+  "createdAt": "2026-12-05T15:38:52.603243+00:00"
+}
