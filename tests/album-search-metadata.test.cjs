@@ -36,6 +36,7 @@ for (const format of ['', 'v2']) {
           artworkShort2Long: x => x,
           legacySearchText: x => x || '',
           getQqCoverUrl: () => 'https://image.test/album',
+          enrichSearchAlbumCounts: async albums => albums,
           searchLegacy: async () => ({ isEnd: false, data: [row] }),
           searchBase: async () => id === 'wy' ? response : { isEnd: false, data: [row] },
           axios_1: { default: async () => ({ data: { PN: 0, RN: 20, TOTAL: 100, albumlist: [row] } }) },

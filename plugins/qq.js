@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.3",
+  version: "1.1.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -954,11 +954,39 @@ function createOperations(sdk) {
     return { ...result, data: songs.map(formatMusicItem) };
   }
 
+  async function enrichSearchAlbumCounts(albums) {
+    const unique = [...new Set(albums.filter(album => album.worksNum == null &&
+      typeof album.albumMID === "string" && album.albumMID.trim()).map(album => album.albumMID))];
+    const counts = new Map();
+    // A native 3g album page has 15 rows; multiplex their totals into one RPC.
+    for (let begin = 0; begin < unique.length; begin += 15) {
+      const mids = unique.slice(begin, begin + 15);
+      const requests = Object.fromEntries(mids.map((mid, index) => ["album" + index, {
+        module: "music.musichallAlbum.AlbumSongList", method: "GetAlbumSongList",
+        param: { albumMid: mid, albumID: 0, begin: 0, num: 1, order: 2 },
+      }]));
+      try {
+        const response = (await httpPost("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+          comm: { ...TRACK_QUALITY_COMM }, ...requests,
+        }, { headers, timeout: 10000 })).data;
+        if (response?.code !== 0) continue;
+        mids.forEach((mid, index) => {
+          const result = response["album" + index];
+          if (result?.code !== 0 || result.data?.albumMid !== mid) return;
+          const count = playlistSheetItem({}, result.data.totalNum, result.data.songNum).worksNum;
+          if (count != null) counts.set(mid, count);
+        });
+      } catch (_) { /* Unknown counts must not hide otherwise usable albums. */ }
+    }
+    return albums.map(album => album.worksNum == null && counts.has(album.albumMID)
+      ? { ...album, worksNum: counts.get(album.albumMID) } : album);
+  }
+
   async function searchAlbum(query, page) {
     const albums = await searchLegacy(query, page, 2);
     return {
       ...albums,
-      data: albums.data.map(item => ({
+      data: await enrichSearchAlbumCounts(albums.data.map(item => ({
         id: item.id,
         albumMID: item.albummid,
         title: legacySearchText(item.name),
@@ -966,9 +994,8 @@ function createOperations(sdk) {
         artwork: sdk.text.decodeHtml(item.pic || "") || getQqCoverUrl("T002", item.pmid || item.albummid),
         date: item.publish_date,
         description: legacySearchText(item.description),
-        ...(playlistSheetItem({}, item.songnum ?? item.song_num).worksNum == null ? {} :
-          { worksNum: playlistSheetItem({}, item.songnum ?? item.song_num).worksNum }),
-      })),
+        ...playlistSheetItem({}, item.songnum, item.song_num, item.song_count),
+      }))),
     };
   }
 
