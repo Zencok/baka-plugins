@@ -47,7 +47,7 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   assert.equal(manifest.id, 'cc.baka.qq-k');
   assert.equal(manifest.sourceId, 'qq-k.v1');
   assert.equal(manifest.name, 'QQ\u97f3\u4e50[K]');
-  assert.equal(manifest.version, '1.0.2');
+  assert.equal(manifest.version, '1.0.3');
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.opened, []);
   const original = { module: { exports: {} } };
@@ -71,7 +71,7 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
     .replaceAll('cc.baka.qq-k', 'cc.baka.qq')
     .replace('"qq-k.v1"', '"qq.v1"')
     .replace('name: "QQ\u97f3\u4e50[K]"', 'name: "QQ\u97f3\u4e50"')
-    .replace('version: "1.0.2"', `version: "${original.module.exports.manifest.version}"`);
+    .replace('version: "1.0.3"', `version: "${original.module.exports.manifest.version}"`);
   assert.equal(restored, stripMusicSearch(originalTemplate));
 
 });
@@ -189,4 +189,15 @@ test('QQ-K nonmusic searches and artist navigation remain official and never req
   for (const kind of ['album', 'sheet', 'lyric']) await f.search({ kind });
   assert.equal(f.calls.some(call => call.native), false);
   assert.equal(f.opened.length, 0);
+});
+
+
+test('QQ-K desktop playlist search exposes canonical validated song counts',async()=>{
+ const values=[0,'25',undefined,'',-1,1.5,false];
+ const list=values.map((count,id)=>({dissid:id,dissname:'Playlist',creator:{name:'Creator'},song_count:count}));
+ const f=await fixture({official:()=>({code:0,req_1:{code:0,data:{meta:{sum:values.length},body:{songlist:{list}}}}})});
+ const result=await f.search({kind:'sheet',limit:30});
+ assert.deepEqual(Array.from(result.items,x=>x.worksNum),[0,25,undefined,undefined,undefined,undefined,undefined]);
+ for(const item of result.items) assert.equal(Object.hasOwn(item,'worksNums'),false);
+ assert.equal(f.calls.length,1);assert.equal(f.opened.length,0);
 });

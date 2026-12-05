@@ -1,0 +1,10 @@
+{
+  "id": "fix-qq-search-collection-counts",
+  "title": "Restore QQ album and QQ-K playlist search song counts",
+  "complexity": "M",
+  "risk": "medium",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "Committed fix; publication not requested",
+  "createdAt": "2026-12-05T15:20:59.416560+00:00"
+}

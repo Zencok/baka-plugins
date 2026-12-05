@@ -62,6 +62,7 @@ function fixture(reply = body(), options = {}) {
         if (data.req_1) return { status: 200, body: JSON.stringify({ req_1: { data: {
           meta: { sum: 1 }, body: { singer: { list: [{ singerID: 4558, singerName: '周杰伦' }] } },
         } } }) };
+        if (data.album0 && options.albumCounts) return { status: 200, body: JSON.stringify(await options.albumCounts(data)) };
         if (options.detailError) throw Error('detail unavailable');
         return { status: 200, body: JSON.stringify(options.detail || { code: 0, req: { code: 0, data: { tracks: [] } } }) };
       }
@@ -250,7 +251,7 @@ test('QQ 3g album search maps original IDs/date/Base64 text without fabricating 
     description:base64('Description'),publish_date:'2003-07-31',pic:'https://image.test/a?x=1&amp;y=2'
   }]}});
   const page=await f.search({kind:'album'});const item=page.items[0];
-  assert.match(f.calls[0].body,/<tab>2<\/tab>/);assert.equal(f.calls.length,1);
+  assert.match(f.calls[0].body,/<tab>2<\/tab>/);assert.equal(f.calls.length,2);
   assert.equal(item.id,8220);assert.equal(item.albumMID,'albumMid');assert.equal(item.title,'Album');
   assert.equal(item.artist,'Artist');assert.equal(item.date,'2003-07-31');assert.equal(item.worksNum,undefined);
   assert.equal(item.artwork,'https://image.test/a?x=1&y=2');assert.ok(page.nextCursor);
@@ -284,4 +285,39 @@ test('QQ desktop artist business errors cannot masquerade as an empty successful
  bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex'),decode:(h,e='utf8')=>Buffer.from(h,'hex').toString(e)},
  http:{request:async()=>({status:200,body:JSON.stringify({code:0,req_1:{code:2001,data:{meta:{sum:0},body:{singer:{list:[]}}}}})})}};
  await assert.rejects(context.module.exports.handlers.search({query:'Artist',kind:'artist',limit:20},sdk),/desktop search unavailable/);
+});
+
+
+test('QQ 3g album totals use one signed deduplicated RPC with exact MID matches and preserve zero', async () => {
+  const rows = [0,1,2,3,4,5].map(id => ({id,albummid:'mid'+id,name:base64('Album '+id),
+    songnum:id===0?0:undefined}));
+  rows.push({...rows[1],id:99});
+  const f=fixture({code:0,meta:{ret:0,nextpage:-1},body:{item_album:rows}}, {
+    albumCounts: data => {
+      assert.deepEqual(Object.keys(data).filter(k=>k!=='comm'), ['album0','album1','album2','album3','album4']);
+      for(const req of Object.values(data).filter(v=>v.method)) {
+        assert.equal(req.method,'GetAlbumSongList'); assert.equal(req.param.num,1);
+      }
+      return {code:0,
+        album0:{code:0,data:{albumMid:'mid1',totalNum:'12',songList:[{}]}},
+        album1:{code:0,data:{albumMid:'mid2',totalNum:0}},
+        album2:{code:0,data:{albumMid:'wrong',totalNum:999}},
+        album3:{code:5,data:{albumMid:'mid4',totalNum:999}},
+        album4:{code:0,data:{albumMid:'mid5',totalNum:-1,songList:[{}]}},
+      };
+    },
+  });
+  const result=await f.search({kind:'album',limit:30});
+  assert.equal(f.calls.length,2);
+  assert.match(f.calls[1].url,/musicu\.fcg\?sign=zzc/);
+  assert.deepEqual(Array.from(result.items,x=>x.id),[0,1,2,3,4,5,99]);
+  assert.deepEqual(Array.from(result.items,x=>x.worksNum),[0,12,0,undefined,undefined,undefined,12]);
+});
+
+test('QQ missing album count enrichment failures keep usable base metadata',async()=>{
+  const reply={code:0,meta:{ret:0,nextpage:-1},body:{item_album:[{id:1,albummid:'mid',name:base64('Album')}]}};
+  for(const albumCounts of [()=>{throw Error('offline')},()=>({code:5}),()=>({code:0,album0:{code:0,data:{albumMid:'mid',songList:[{}]}}})]) {
+    const f=fixture(reply,{albumCounts});const page=await f.search({kind:'album'});
+    assert.equal(page.items[0].title,'Album');assert.equal(page.items[0].worksNum,undefined);
+  }
 });
