@@ -13,7 +13,7 @@ in `聆澜-AppleMusic-0.1.1.js`, supplied by the user. The reference manifest cr
 (`ceru.apple-music`). Reference SHA-256:
 `396352b3d64ac30b0fac83fb44c224727c48f367042118519ffc29688500cb6d`.
 The Baka adaptation preserves that credit separately from its public display
-author. The reference's Ceru runtime, images, Temari WASM and ALAC decoder WASM
+author. The reference's Ceru runtime, images, decryption WASM and ALAC decoder WASM
 are not copied into the distributed provider.
 
 The Soda V2 provider retains the upstream credit `JanYun & Toskysun`.

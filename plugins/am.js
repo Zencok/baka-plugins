@@ -9,7 +9,7 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.4",
+  version: "1.0.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   description: "Apple Music 音源",
@@ -613,7 +613,16 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
   };
   // A source may already return its complete native descriptor (Ikun).
   handlers.media.resolve = typeof sourceCallbacks.mediaSource === 'function' ? resolve : sourceCallbacks.resolve;
-  handlers.media.license = sourceCallbacks.license;
+  handlers.media.license = async (request, sdk) => {
+    const data = await sourceCallbacks.license(request, sdk);
+    if (typeof data?.arch !== 'string' || data.arch.trim().toLowerCase() !== 'aes128cbc' ||
+        typeof data.key !== 'string' || !data.key.trim() ||
+        typeof data.iv !== 'string' || !data.iv.trim()) {
+      throw failure('Apple Music AES key is invalid');
+    }
+    // Native playback validates Base64 and decoded lengths.
+    return { arch: 'aes128cbc', key: data.key, iv: data.iv };
+  };
   handlers.lyrics.get = sourceCallbacks.lyrics || (async ({ entity }, sdk) => {
     const id = resourceId(entity.id, true);
     let originalFailure;
@@ -637,7 +646,7 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
 
 function operations(sdk) {
   // Generic Apple Music adapter. Provider HTTP functions are injected at distribution.
-  // HLS parsing, Temari and audio decoding belong to Rust.
+  // HLS parsing, AES-128-CBC and audio decoding belong to Rust.
   const AM_PAGE_SIZE = 20;
   const AM_QUALITIES = ["320k", "flac", "hires", "dolby"];
   const AM_PUBLIC_KEY = "skd://itunes.apple.com/P000000000/s1/e1";
@@ -856,11 +865,7 @@ function operations(sdk) {
       musicId,
       uri: request.uri,
     });
-    const data = root.data;
-    if (!data || typeof data !== "object" || !amText(data.ctx) || !amText(data.state)) {
-      throw new Error("Apple Music：解密模板无效");
-    }
-    return data;
+    return root.data;
   }
 
   return { search, getAlbumInfo, getArtistWorks, getLyric, getMediaSource, getAppleMusicKey };

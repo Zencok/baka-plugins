@@ -29,8 +29,8 @@ const lowerHeaders = headers => Object.fromEntries(Object.entries(headers || {})
 const jwt = issuer => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ iss: issuer })).toString('base64url'), 'fixture-signature'].join('.');
 const token = jwt('AMPWebPlay');
 const ttml = '<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="00:01.000" end="00:02.000">Fixture lyrics</p></body></tt>';
-// Short synthetic ctx/state prove the JS transport shape only, never native Temari decryption.
-const template = { ctx: 'fixture-context', state: 'fixture-state', untouched: { rdx: '12' } };
+// Synthetic AES data exercises transport only.
+const template = { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' };
 const mediaPlaylist = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-PLAYLIST-TYPE:VOD\n'
   + '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="' + trackUri + '",KEYFORMAT="com.apple.streamingkeydelivery"\n'
   + '#EXT-X-MAP:URI="track.mp4",BYTERANGE="100@0"\n#EXTINF:4,\n#EXT-X-BYTERANGE:120@100\ntrack.mp4\n#EXT-X-ENDLIST\n';
@@ -374,7 +374,7 @@ test('Uninjected Apple template independently selects final CDN HLS and invokes 
     assert.equal(media.appleMusic.keyEndpoint, '/fixture/key');
     assert.equal(media.url, undefined);
     assert.deepEqual(plain(await invoke(plugin, 'media.license', { payload: { ...media.appleMusic, uri: publicUri } })),
-      { ...template, fixtureUri: publicUri });
+      template);
   }
   assert.equal((await invoke(plugin, 'lyrics.get', { entity: { id: '123' } })).rawLrc, ttml);
   assert.ok(plugin.calls.some(call => new URL(call.url).origin === 'https://cdn.test'));
@@ -390,7 +390,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
     const am = JSON.parse(response.body).plugins.find(item => /Apple Music/.test(item.name));
     assert.equal(Boolean(am), version === 2);
     if (am) {
-      assert.equal(am.version, '1.0.4');
+      assert.equal(am.version, '1.0.5');
       assert.equal(new URL(am.url).searchParams.get('key'), card);
     }
   }
@@ -415,7 +415,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
 test('Both AM sources declare and execute official suggestions independently of the injected source callbacks', async () => {
   for (const source of ['linglan', 'ikun']) {
     const plugin = loadSource(await generated(source), catalogFixture());
-    assert.equal(plugin.manifest.version, '1.0.4');
+    assert.equal(plugin.manifest.version, '1.0.5');
     assert.deepEqual(Array.from(plugin.manifest.supportedQualities), source === 'linglan' ? qualities : ikunQualities);
     assert.deepEqual(Array.from(plugin.manifest.supportedSearchType), source === 'linglan'
       ? ['music', 'lyric'] : ['music', 'album', 'artist', 'lyric']);
@@ -891,7 +891,16 @@ test('Linglan final media playlists skip variant selection and missing actual qu
   })), template);
 });
 
-test('Linglan key callback consumes {payload}, posts public musicId 0 and returns the untouched template', async () => {
+test('Apple key callback rejects obsolete and malformed responses', async () => {
+  for (const data of [{ ctx: 'context', state: 'state' }, { ...template, arch: 'other' },
+    { ...template, key: 3 }, { ...template, iv: ' ' }]) {
+    const plugin = await load(catalogFixture((request, url) =>
+      url.pathname === '/api/music/key' ? { code: 200, data } : undefined));
+    await assert.rejects(invoke(plugin, 'media.license', { payload: { uri: publicUri } }), /key/i);
+  }
+});
+
+test('Linglan key callback consumes {payload}, posts public musicId 0 and returns AES key data', async () => {
   const plugin = await load(catalogFixture());
   for (const [uri, musicId] of [[publicUri, '0'], [trackUri, '456']]) {
     const result = plain(await invoke(plugin, 'media.license', { payload: { uri, adamId: '456', keyEndpoint: '/api/music/key' } }));
@@ -1005,7 +1014,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     fs.writeFileSync(actual, source);
     const inspected = JSON.parse((await run(probe, [actual], { timeout: 20000 })).stdout.trim());
     assert.equal(inspected.providerId, 'cc.baka.am');
-    assert.equal(inspected.version, '1.0.4');
+    assert.equal(inspected.version, '1.0.5');
     assert.equal(inspected.lean, true);
     // Inspect the exact shipped file above. The diagnostic copy tests business
     // mapping in the native host through loopback HTTP and a plaintext session

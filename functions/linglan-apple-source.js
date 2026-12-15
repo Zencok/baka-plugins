@@ -107,9 +107,7 @@ function createAppleMusicSourceCallbacks() {
       }
       const path = endpoint(payload.keyEndpoint);
       const musicId = payload.uri === publicKey ? '0' : resourceId(payload.adamId, true);
-      const template = await sourceRequest(sdk, path, { source: 'am', musicId, uri: payload.uri });
-      if (!text(template.ctx) || !text(template.state)) throw failure('Apple Music key template is invalid');
-      return template;
+      return sourceRequest(sdk, path, { source: 'am', musicId, uri: payload.uri });
     },
     async lyricFallback(entity, sdk) {
       if (!text(API_KEY).trim()) return '';

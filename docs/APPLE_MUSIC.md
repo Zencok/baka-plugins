@@ -21,7 +21,7 @@
 
 V1/V2 媒体取流使用 `Content-Type: application/json`，JSON 请求体为
 `{platform:"apple",musicId,quality,authst}`；`authst` 为用户在订阅链接 `key` 参数中填写的坤音卡密，媒体请求不发送 `X-API-Key`。显式请求头为 `Content-Type: application/json`、`Accept-Encoding: gzip`、`User-Agent: okhttp/5.5.1`，与坤音一致；不发送 `Accept`、`Origin`、`Referer`，`Content-Length` 和 `Host` 由传输层生成。
-失败时明确报错，不回退到旧 `/music/url`。两个版本的非媒体目录、歌词和密钥模板 `/music/*` 请求继续由分发注入 `X-API-Key`。
+失败时明确报错，不回退到旧 `/music/url`。两个版本的非媒体目录、歌词和密钥 `/music/*` 请求继续由分发注入 `X-API-Key`。
 ikun 的 Apple Music 仅支持客户端 `320k`、`flac`、`hires`，不透传取流响应的 `ekey`；保留上游音质和有效期等播放元数据以及 `apple-hls` 原生描述。
 
 同一 ikun 适配的其他平台映射为 wy→wyy、tx/qq→qq、kg→kugou、kw→kuwo。仅网易云（wy→wyy）的客户端 `atmos` 请求上游 `atmos_plus`，
@@ -62,9 +62,9 @@ Apple Music V2 的官方直连逻辑位于 `plugins/am.js` 模板；
 | 歌单与榜单 | 公开 Apple charts/playlists 及成员接口；保留 `pl.*` 歌单 ID，按 V2 limit 和绑定游标分页 |
 | 歌词 | 公开歌曲 `include=lyrics` 的 TTML 优先；缺失时 POST 聆澜 `/api/music/lyric`，JSON `{source:"am",musicId}` |
 | 取流 | GET `https://source.shiqianjiang.cn/api/music/url?source=am&songId=...&quality=...`，`Accept: application/json` 与 `x-api-key` |
-| 模板 | POST 同源 `/api/music/key`，JSON `{source:"am",musicId,uri}`，`Content-Type: application/json` 与 `x-api-key`；返回模板对象本体 |
+| 密钥 | POST 同源 `/api/music/key`，JSON `{source:"am",musicId,uri}`，`Content-Type: application/json` 与 `x-api-key`；返回密钥对象本体 |
 
-API 基址已经包含 `/api/music`，不得重复拼接。模板端点仅允许固定聆澜 HTTPS 同源下的
+API 基址已经包含 `/api/music`，不得重复拼接。密钥端点仅允许固定聆澜 HTTPS 同源下的
 `/api/music/` 纯路径，不接受跨域、凭据、协议相对地址、路径穿越或 query/fragment。
 API 卡密不进入 Apple catalog/CDN 请求、媒体描述符或日志。
 公开 SKD sentinel 使用 `musicId:"0"`，其他请求使用有效 adamId。
@@ -77,11 +77,11 @@ API 卡密不进入 Apple catalog/CDN 请求、媒体描述符或日志。
 
 ## 原脚本能力对照
 
-- 已接入：单曲搜索、搜索联想 V2 入口、歌单/榜单及其成员、五档取流、密钥模板、官方 TTML 与聆澜歌词回退、列表封面。
+- 已接入：单曲搜索、搜索联想 V2 入口、歌单/榜单及其成员、五档取流、密钥、官方 TTML 与聆澜歌词回退、列表封面。
 - 原脚本搜索固定 `types=songs`，没有专辑、歌手或歌单搜索；V2 的 `lyric` 搜索同样复用歌曲结果，不是歌词正文检索。
 - 尚未对等接入：原脚本的独立 1400px 封面补全入口，以及按搜索参数指定 storefront；当前目录固定中国区、列表封面为 600px。
 - 原 Ceru 卡密账号表单、校验/登出和无卡浏览流程，改用本项目既有的订阅卡密注入机制，未逐项复刻其账号 UI。
-- 原脚本的本地媒体服务、Temari 与 ALAC WASM 由客户端原生播放链路承担，不随插件分发。
+- 客户端负责 AES-128-CBC 解密和音频解码。
 
 ## 原生媒体协议 v1
 
@@ -113,13 +113,13 @@ quality 是产品档位；`flac`/`hires` 不代表容器里的编码为 FLAC，�
 原生层解析清单后，在所属插件实例调用：
 
 ```js
-getAppleMusicKey({ adamId: "123456", uri: "skd://itunes.apple.com/...", keyEndpoint: "/music/key" })
-// 返回 {ctx, state, rdx, rcx, rax, r9, rbp} 模板数据，不含外层 code/data。
+handlers.media.license({ payload: { adamId: "123456", uri: "skd://itunes.apple.com/..." } }, sdk)
+// V2 返回 { arch: "aes128cbc", key, iv }，不含外层 code/data。
 ```
 
 公开分片 URI `skd://itunes.apple.com/P000000000/s1/e1` 使用 musicId=0，其他使用 adamId。
-keyEndpoint 仅接受当前音源允许的同源路径：ikun 为 `/music/`，聆澜 V2 为 `/api/music/`；不能把鉴权头发到 SKD URI 或任意返回的主机。
-模板结构和长度由 Rust 再校验，JS 不承担解密。模板不进入歌曲 JSON、日志、Dart 状态或持久缓存。
+keyEndpoint 只接受当前音源允许的同源路径。禁止把鉴权头发送到 SKD URI 或任意返回的主机。
+key 和 iv 均为 Base64 字符串，解码后各为 16 字节。客户端校验长度并解密。密钥不得进入歌曲 JSON、日志或持久缓存。
 插件请求失败只返回固定错误，不透传可能携带 Key 的 Axios config/服务端错误文本。
 
 ## 元数据与歌词
@@ -134,24 +134,15 @@ ttml、chroma、chase；不在 JS 中把双声部、背景声或逐字时间降�
 没有 TTML 时依次选择 chroma/chase/lyric；宿主对后两种富歌词格式的实际识别须在客户端接入中验证。
 ikun 保留既有音源目录与歌词接口，不额外引入官方登录态或第三方歌词 API。
 聆澜 V2 使用上文公开目录 token 发现及歌词回退协议；官方搜索、歌单、榜单、成员和 TTML 由 AM 模板直连。
-聆澜取流、密钥模板和歌词回退等非官方接口由分发注入，官方目录/CDN 逻辑不随音源重复生成。
+聆澜取流、密钥和歌词回退等非官方接口由分发注入，官方目录/CDN 逻辑不随音源重复生成。
 
 ## 验证
 
 `node --test tests/am.test.cjs` 验证分发隔离、分页、时长、音质、TTML 原文、
-播放描述、公开分片、同源模板回调、空 Key 和错误脱敏。
+播放描述、公开分片、同源密钥回调、空 Key 和错误脱敏。
 仓库回归使用 `npm test`。测试不访问真实音源，不能当作真实接口或播放证据。
 `node --test tests/ikun-source.test.cjs` 覆盖 V1/V2 五平台取流请求、音质转换、`ekey` 边界及原生播放描述。
 `node --test tests/linglan-apple-v2.test.cjs` 覆盖聆澜 V2 目录、搜索联想、分页、五档音质、HLS 变体、密钥请求和凭据边界。
 设置 `BAKA_V2_PROBE` 为客户端 `v2_probe` 可执行文件后，同一专项测试通过真实 QuickJS 执行本地 HTTP fixture；生成原件的加载验证与改写测试地址的诊断副本分开记录。
-离线检查不等同真实音源可用、真实 Temari 模板解密或设备播放验证。
-
-2026-11-29 使用用户授权测试卡，生成后的原件通过客户端真实 QuickJS 完成目录搜索及续页、歌单/榜单、TTML，以及五档媒体取流与公开/歌曲 SKD 模板回调。
-样本 `1468058171`：`128k/320k` 返回 AAC，`flac/flac24bit/hires` 返回 ALAC；这些结果不证明每首歌、每档位的实际码率或位深。
-上游样本未返回实际 `quality` 字段，因此描述符保持未知，不把请求档位伪报为实测档位。
-真实模板的 ctx/state 解码长度分别为 32,768/8,448 字节，寄存器格式有效；未保存模板、媒体 URL 或测试卡。
-以上是接口与模板结构证据，不单独证明原生解密、seek 或设备播放。
-用户随后手动确认真机播放正常。验证使用与原件仅 id/sourceId/name/srcUrl 不同的独立临时副本；未覆盖已有 AM。
-本代理未独立采集连续进度或 seek 恢复证据，也未实测下载，不把用户的播放确认扩展为这些结论。
 语法与差异检查使用 `node --check plugins/am.js` 和 `git diff --check`。
 客户端设计见 BakaMusicFlutter 的 `docs/APPLE_MUSIC_INTEGRATION.md`。

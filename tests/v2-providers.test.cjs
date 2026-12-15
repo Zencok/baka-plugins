@@ -96,7 +96,7 @@ test("all seven V2 providers load with no Node/DOM/package globals and declare i
   for (const id of ids) {
     const { plugin } = load(id);
     assert.equal(plugin.manifest.id, "cc.baka." + id);
-    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.6" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.0" : id === "am" ? "1.0.4" : id === "qq" ? "1.1.4" : "1.0.5");
+    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.1" : id === "kw" ? "1.1.6" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.0" : id === "am" ? "1.0.5" : id === "qq" ? "1.1.4" : "1.0.5");
     assert.equal(plugin.manifest.sourceId, id + ".v1");
     assert.equal(plugin.manifest.author, "BakaMusic");
     for (const capability of plugin.manifest.capabilities) {
@@ -644,7 +644,7 @@ async function requestMusicUrl(item, quality, sdk) { return { code: 200, url: "h
       };
     assert.equal(request.url, "https://apple.test/music/key");
     assert.equal(JSON.parse(request.body).musicId, "0");
-    return { code: 200, data: { ctx: "context", state: "state" } };
+    return { code: 200, data: { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' } };
   });
   const lyric = await plugin.handlers.lyrics.get({ entity: { id: "123" } }, sdk);
   assert.equal(lyric.rawLrc, "<tt>words</tt>");
@@ -660,7 +660,7 @@ async function requestMusicUrl(item, quality, sdk) { return { code: 200, url: "h
     { payload: { uri: "skd://itunes.apple.com/P000000000/s1/e1" } },
     sdk,
   );
-  assert.deepEqual(plain(key), { ctx: "context", state: "state" });
+  assert.deepEqual(plain(key), { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' });
   await assert.rejects(
     plugin.handlers.media.license(
       {

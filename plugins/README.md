@@ -124,7 +124,7 @@ in the client; no Ceru executor or embedded WASM is distributed.
 The supplied reference is credited to 聆澜 and declares MIT; its embedded version
 is `0.2.0` despite the filename `聆澜-AppleMusic-0.1.1.js`.
 Local fixture and native QuickJS tests do not establish remote account access,
-real Temari decryption or device playback. See [Apple protocol](../../docs/APPLE_MUSIC.md).
+AES-128-CBC decryption or device playback. See [Apple protocol](../../docs/APPLE_MUSIC.md).
 
 ## Paging and imports
 
