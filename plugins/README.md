@@ -2,7 +2,7 @@
 
 These eight templates implement the public V2 catalog, collection, discovery,
 media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.4`,
-Kugou `1.1.0`, NetEase `1.0.7`, QQ `1.0.7`, Apple Music `1.0.3`,
+Kugou `1.1.0`, NetEase `1.0.7`, QQ `1.0.7`, Apple Music `1.0.8`,
 Migu `1.0.7`, Bilibili `1.0.5` and Soda `1.0.9`. Stable package IDs are:
 `cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`, `cc.baka.kg`, `cc.baka.kw`,
 `cc.baka.mg`, `cc.baka.bilibili` and `cc.baka.soda`. Their source protocol
@@ -93,12 +93,12 @@ Apple Music. Apple catalog, lyrics and key `/music/*` requests retain
 their existing `X-API-Key` authorization; media retains the native `apple-hls`
 descriptor. Other sources and free-plugin URL rules are unchanged.
 
-Official Apple playlists, charts, search suggestions and their sheet/chart
-collections are available for every supported AM source, including Ikun and
-Linglan. Source-provided handlers take priority: Ikun search, rich lyrics and
-album/artist metadata/members keep using its own API, without official preflight.
-Media and license protocols remain source-specific. Sources without Apple
-playback support do not gain an AM subscription entry.
+The AM provider uses the selected storefront for search, collections and discovery.
+Song qualities reflect catalog availability within the supported tiers. For a
+single track, call `media.prepare` with `{ entity, quality: null, qualityDetails: true }`
+to read `qualities`. Each entry may include a media size in bytes. Display an
+approximation mark when `estimated` is true. The final exported file can differ
+in size. Keep the original choices if detail lookup fails or returns no tiers.
 
 ## Linglan Apple Music (V2 only)
 

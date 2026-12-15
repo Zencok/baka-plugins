@@ -49,7 +49,7 @@ test("Apple catalog dispatches kind and type and rejects cross-kind cursor repla
     if (pathname.endsWith("/browse")) return '<script src="/assets/index-test.js"></script>';
     if (pathname.endsWith(".js")) return "eyJ0.eyJ0.fixture";
     paths.push(pathname);
-    const data = ["1", "2"].map(id => ({ id, attributes: { name: "Track " + id } }));
+    const data = ["1", "2"].map(id => ({ id, attributes: { audioTraits: ["lossless"], name: "Track " + id } }));
     if (pathname.endsWith("/view/top-songs")) return { data: data.slice(0, 1) };
     return { data: [{ id: "123", attributes: { name: "Album" }, relationships: { tracks: { data } } }] };
   });

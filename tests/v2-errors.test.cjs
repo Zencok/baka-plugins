@@ -345,7 +345,7 @@ test("Apple album browsing fetches one upstream page and reaches the exact final
     if (pathname.endsWith(".js")) return { body: "eyJ0.eyJ0.fixture" };
     calls.push(pathname);
     const data = Array.from({ length: 205 }, (_, i) => ({
-      id: String(i + 1), attributes: { name: "Track" },
+      id: String(i + 1), attributes: { audioTraits: ["lossless"], name: "Track" },
     }));
     return { body: { data: [{
       id: "123", attributes: { name: "Album", trackCount: 205 },

@@ -40,7 +40,7 @@ const masterPlaylist = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a
 
 function song(id) {
   return { id: String(id), type: 'songs', attributes: {
-    name: 'Track ' + id, artistName: 'Fixture Artist', albumName: 'Fixture Album',
+    audioTraits: ['lossy-stereo', 'lossless'], name: 'Track ' + id, artistName: 'Fixture Artist', albumName: 'Fixture Album',
     durationInMillis: 123456, artwork: { url: 'https://image.test/{w}x{h}.{f}' },
   } };
 }
@@ -384,7 +384,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
     const am = JSON.parse(response.body).plugins.find(item => /Apple Music/.test(item.name));
     assert.equal(Boolean(am), version === 2);
     if (am) {
-      assert.equal(am.version, '1.0.7');
+      assert.equal(am.version, '1.0.8');
       assert.equal(new URL(am.url).searchParams.get('key'), card);
     }
   }
@@ -409,7 +409,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
 test('Both AM sources declare and execute official suggestions independently of the injected source callbacks', async () => {
   for (const source of ['linglan', 'ikun']) {
     const plugin = loadSource(await generated(source), catalogFixture());
-    assert.equal(plugin.manifest.version, '1.0.7');
+    assert.equal(plugin.manifest.version, '1.0.8');
     assert.deepEqual(Array.from(plugin.manifest.supportedQualities), source === 'linglan' ? qualities : ikunQualities);
     assert.deepEqual(Array.from(plugin.manifest.supportedSearchType).sort(), ['album', 'artist', 'lyric', 'music', 'sheet']);
     for (const capability of ['discovery.playlistTags', 'discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions',
@@ -1060,7 +1060,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     fs.writeFileSync(actual, source);
     const inspected = JSON.parse((await run(probe, [actual], { timeout: 20000 })).stdout.trim());
     assert.equal(inspected.providerId, 'cc.baka.am');
-    assert.equal(inspected.version, '1.0.7');
+    assert.equal(inspected.version, '1.0.8');
     assert.equal(inspected.lean, true);
     // Inspect the exact shipped file above. The diagnostic copy tests business
     // mapping in the native host through loopback HTTP and a plaintext session
@@ -1282,4 +1282,97 @@ test('Apple artist search follows native offsets and rejects cursors after switc
   assert.equal((await invoke(plugin,'search',next)).items[0].id,'5');
   plugin.sdk.settings.storefront='jp';
   await assert.rejects(invoke(plugin,'search',next),/cursor/);
+});
+test('AM uses catalog traits, batches missing rows and reads sizes only on demand', async () => {
+  const plugin = loadSource(await generated('ikun'), catalogFixture((request, url) => {
+    const track = song(1);
+    track.attributes.audioTraits = ['lossy-stereo', 'lossless'];
+    if (url.pathname.endsWith('/search')) return { results: { songs: { data: [track, ...[2,3].map(id => ({ ...song(id), attributes: {name: 'Unknown'} }))] } } };
+    if (url.pathname.endsWith('/songs')) {
+      assert.equal(url.searchParams.get('ids'), '2,3');
+      return { data: [3, 2].map(id => ({ id: String(id), attributes: {
+        audioTraits: id === 2 ? ['lossless', 'hi-res-lossless', 'atmos'] : ['lossy-stereo', 'spatial'],
+      } })) };
+    }
+    if (url.pathname.endsWith('/songs/1')) {
+      track.attributes.extendedAssetUrls = { enhancedHls: 'https://aod.itunes.apple.com/variants' };
+      return { data: [track] };
+    }
+    if (url.hostname === 'aod.itunes.apple.com') {
+      assert.equal(request.headers?.Authorization, undefined);
+      if (url.pathname === '/variants') return masterPlaylist.replace('BANDWIDTH=128000', 'AVERAGE-BANDWIDTH=256000,BANDWIDTH=270000');
+      if (url.pathname === '/aac-first.m3u8') return mediaPlaylist.replace('120@100', '120@102');
+      if (url.pathname === '/alac-first.m3u8') return mediaPlaylist;
+    }
+  }));
+  const { items } = await invoke(plugin, 'search', { kind: 'music', query: 'songs', limit: 3 });
+  assert.deepEqual(plain(items.map(x => Object.keys(x.qualities))), [['320k','flac'], ['flac','hires','dolby'], ['320k']]);
+  assert.equal(plugin.calls.filter(x => x.url.includes('/songs?')).length, 1);
+  assert.equal(plugin.calls.some(x => x.url.includes('itunes.apple.com')), false);
+  const request = { entity: items[0], quality: null, qualityDetails: true };
+  const details = await invoke(plugin, 'media.prepare', request);
+  assert.deepEqual(plain(details), { qualities: { '320k': { size: 3950592, estimated: true }, flac: { size: 220 } } });
+  const count = plugin.calls.length;
+  await invoke(plugin, 'media.prepare', request);
+  assert.equal(plugin.calls.length, count);
+  assert.equal((await invoke(plugin, 'media.prepare', {entity: items[0], quality: 'flac'})).protocol, 'lx');
+});
+
+test('AM keeps the supported catalog tiers when CDN metadata is unavailable or unsafe', async () => {
+  for (const source of ['ikun', 'linglan']) {
+    const plugin = loadSource(await generated(source), catalogFixture((request, url) => {
+      if (!url.pathname.endsWith('/songs/1')) return;
+      const track = song(1);
+      track.attributes.audioTraits.push('hi-res-lossless', 'atmos');
+      track.attributes.extendedAssetUrls = { enhancedHls: 'https://aod.itunes.apple.com.other.test/master' };
+      return { data: [track] };
+    }));
+    const details = await invoke(plugin, 'media.prepare', { entity: { id: '1' }, quality: null, qualityDetails: true });
+    assert.deepEqual(Object.keys(details.qualities), source === 'ikun' ? ikunQualities : qualities);
+    assert.ok(plugin.calls.every(call => !call.url.includes('other.test')));
+  }
+});
+
+test('AM deduplicates shared ALAC playlists and selects standard stereo and Atmos variants', async () => {
+  const plugin = loadSource(await generated('ikun'), catalogFixture((request, url) => {
+    if (url.pathname.endsWith('/songs/1')) {
+      const track = song(1);
+      track.attributes.audioTraits.push('hi-res-lossless', 'atmos');
+      track.attributes.extendedAssetUrls = { enhancedHls: 'https://aod.itunes.apple.com/master' };
+      return { data: [track] };
+    }
+    if (url.pathname === '/master') return [
+      '#EXTM3U',
+      '#EXT-X-STREAM-INF:BANDWIDTH=270000,CODECS="mp4a.40.2",AUDIO="audio-stereo-256-binaural"', 'ignored',
+      '#EXT-X-STREAM-INF:BANDWIDTH=268000,CODECS="mp4a.40.2",AUDIO="audio-stereo-256"', 'aac',
+      '#EXT-X-STREAM-INF:BANDWIDTH=1910000,CODECS="alac",AUDIO="audio-alac-stereo-48000-24"', 'alac',
+      '#EXT-X-STREAM-INF:BANDWIDTH=770000,CODECS="ec-3",AUDIO="audio-atmos-2768"', 'atmos',
+    ].join('\n');
+    if (url.hostname === 'aod.itunes.apple.com') return mediaPlaylist;
+  }));
+  const request = { entity: { id: '1' }, qualityDetails: true };
+  const [details] = await Promise.all([invoke(plugin, 'media.prepare', request), invoke(plugin, 'media.prepare', request)]);
+  assert.deepEqual(plain(details.qualities), { '320k': { size: 220 }, flac: { size: 220 }, hires: { size: 220 }, dolby: { size: 220 } });
+  assert.deepEqual(plugin.calls.filter(call => call.url.includes('aod.itunes.apple.com')).map(call => new URL(call.url).pathname).sort(),
+    ['/aac', '/alac', '/atmos', '/master']);
+});
+
+test('AM ranks ALAC by declared format and never infers initialization bytes from a gap', async () => {
+  const plugin = loadSource(await generated('ikun'), catalogFixture((request, url) => {
+    if (url.pathname.endsWith('/songs/1')) {
+      const track = song(1);
+      track.attributes.audioTraits.push('hi-res-lossless');
+      track.attributes.extendedAssetUrls = { enhancedHls: 'https://aod.itunes.apple.com/master' };
+      return { data: [track] };
+    }
+    if (url.pathname === '/master') return [
+      '#EXTM3U',
+      '#EXT-X-STREAM-INF:BANDWIDTH=2000000,CODECS="alac",AUDIO="audio-alac-stereo-44100-16"', 'cd',
+      '#EXT-X-STREAM-INF:BANDWIDTH=1900000,CODECS="alac",AUDIO="audio-alac-stereo-96000-24"', 'hd',
+    ].join('\n');
+    if (url.pathname === '/hd') return mediaPlaylist.replace('120@100', '345@100');
+    if (url.pathname === '/cd') return mediaPlaylist.replace(/#EXT-X-MAP:.*\n/, '');
+  }));
+  const result = await invoke(plugin, 'media.prepare', { entity: { id: '1' }, qualityDetails: true });
+  assert.deepEqual(plain(result.qualities), { '320k': {}, flac: {}, hires: { size: 445 } });
 });

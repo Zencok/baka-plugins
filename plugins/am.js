@@ -9,7 +9,7 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.7",
+  version: "1.0.8",
   userVariables: [
     { key: "storefront", name: "曲库地区", hint: "填写两位地区代码，如 hk、cn、jp、us。留空使用订阅默认地区。" },
   ],
@@ -326,6 +326,156 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks, 
       return { id: artist.id, name: label, ...(info.artwork ? { avatar: artwork(info.artwork) } : {}) };
     });
   }
+  function trackQualities(a) {
+    const traits = new Set([a?.audioTraits, a?.audioVariants].filter(Array.isArray).flat());
+    const allowed = {
+      '128k': traits.has('lossy-stereo'), '320k': traits.has('lossy-stereo'),
+      flac: traits.has('lossless') || traits.has('hi-res-lossless'),
+      flac24bit: traits.has('hi-res-lossless'), hires: traits.has('hi-res-lossless'),
+      dolby: traits.has('atmos') || traits.has('dolby-atmos'),
+    };
+    return Object.fromEntries(qualities.filter(key => allowed[key]).map(key => [key, {}]));
+  }
+
+  async function enrichPage(page, sdk) {
+    const missing = page.items.filter(x => x.type === 'music' && !Object.keys(x.qualities).length);
+    const ids = [...new Set(missing.map(x => String(x.id)))];
+    for (let i = 0; i < ids.length; i += 100) {
+      try {
+        const result = await catalogGet(sdk, catalogBase + 'songs', {
+          ids: ids.slice(i, i + 100).join(','), 'fields[songs]': 'audioTraits',
+        });
+        const byId = new Map(result.data.map(row => [String(row.id), row.attributes]));
+        for (const item of missing) {
+          const a = byId.get(String(item.id));
+          if (a) item.qualities = trackQualities(a);
+        }
+      } catch (_) { /* Missing optional metadata must not discard a page. */ }
+    }
+    return page;
+  }
+
+  async function assetText(sdk, uri, base) {
+    const url = new URL(httpsUrl(uri, base));
+    if (url.port || !url.hostname.endsWith('.itunes.apple.com')) throw failure('Unexpected Apple asset host');
+    const r = await http(sdk, { url: url.href, method: 'GET', responseType: 'text',
+      timeoutMs: 5000, maxRedirects: 0 }, 'Apple Music quality');
+    if (r.status !== 200 || typeof r.body !== 'string' || r.body.length > 1048576 ||
+        !r.body.trim().startsWith('#EXTM3U')) throw failure('Invalid Apple asset playlist');
+    return r.body.trim();
+  }
+
+  // Count only complete single-resource VOD ranges, including the initialization bytes.
+  function playlistBytes(body) {
+    const raw = body.split('\n', 50001);
+    if (raw.length > 50000) return null;
+    const lines = raw.map(s => s.trim()).filter(Boolean);
+    if (lines.shift() !== '#EXTM3U' || lines.pop() !== '#EXT-X-ENDLIST') return null;
+    let uri, pending, size = 0, count = 0;
+    for (const line of lines) {
+      if (/^#EXT-X-(STREAM-INF|I-FRAME-STREAM-INF|DISCONTINUITY|ENDLIST|GAP|SKIP|PART)(:|$)/.test(line)) return null;
+      if (line.startsWith('#EXT-X-MAP:')) {
+        if (uri || pending) return null;
+        uri = /[:,]URI="([^"]+)"/.exec(line)?.[1];
+        size = Number(/[:,]BYTERANGE="(\d+)(?:@0)?"/.exec(line)?.[1]);
+        if (!uri || !size || size > 8388608) return null;
+      } else if (line.startsWith('#EXT-X-BYTERANGE:')) {
+        if (pending) return null;
+        pending = /^#EXT-X-BYTERANGE:(\d+)(?:@(\d+))?$/.exec(line);
+        if (!pending || !+pending[1] || +pending[1] > 25165824) return null;
+      } else if (!line.startsWith('#')) {
+        if (!pending || (!count && !pending[2]) || ++count > 10000) return null;
+        if (!uri || line !== uri || (pending[2] && +pending[2] !== size)) return null;
+        size += +pending[1];
+        pending = null;
+      }
+    }
+    return count && !pending ? size : null;
+  }
+
+  function audioVariants(master) {
+    const lines = master.split('\n', 2001).map(s => s.trim());
+    const variants = [];
+    for (let i = 0; i + 1 < lines.length; i++) {
+      const line = lines[i], uri = lines[i + 1];
+      if (!line.startsWith('#EXT-X-STREAM-INF:') || /[:,](VIDEO|RESOLUTION)=/.test(line) || !uri || uri.startsWith('#')) continue;
+      const codec = /[:,]CODECS="([^"]+)"/.exec(line)?.[1];
+      const group = /[:,]AUDIO="([^"]+)"/.exec(line)?.[1] || '';
+      const avg = Number(/[:,]AVERAGE-BANDWIDTH=(\d+)/.exec(line)?.[1]);
+      const rate = Number(/[:,]BANDWIDTH=(\d+)/.exec(line)?.[1]);
+      if (!Number.isSafeInteger(rate) || rate <= 0 || rate > 50000000) continue;
+      if (codec === 'alac' || (codec === 'ec-3' && group.includes('atmos')) ||
+          (codec === 'mp4a.40.2' && !/downmix|binaural/.test(group))) {
+        variants.push({ uri, codec, group, rate, avg });
+      }
+    }
+    return variants.sort((a, b) => b.rate - a.rate);
+  }
+
+  function chooseVariant(variants, key) {
+    // Apple may advertise lossless and Hi-Res against the same ALAC asset.
+    // Prefer declared format over peak bandwidth, which depends on compression.
+    const alac = variants.filter(x => x.codec === 'alac');
+    const format = x => /-(\d{5,6})-(16|24|32)$/.exec(x.group);
+    if (alac.every(format)) {
+      alac.sort((x, y) => +format(y)[1] - +format(x)[1] || +format(y)[2] - +format(x)[2]);
+    }
+    if (key === 'hires') return alac[0];
+    if (key === 'flac24bit') return alac.filter(x => x.group.endsWith('-24')).pop();
+    if (key === 'flac') return alac[alac.length - 1];
+    if (key === 'dolby') return variants.find(x => x.codec === 'ec-3');
+    return variants.find(x => x.codec === 'mp4a.40.2' && (key === '128k' ? x.rate < 200000 : x.rate >= 200000));
+  }
+
+  const detailCache = new Map();
+  async function loadDetails(id, sdk) {
+    const root = await catalogGet(sdk, catalogBase + 'songs/' + id, { extend: 'extendedAssetUrls' });
+    const row = firstResource(root);
+    if (String(row.id) !== id) throw failure('Unexpected Apple Music track');
+    const a = attributes(row), result = trackQualities(a);
+    const master = a.extendedAssetUrls?.enhancedHls;
+    if (master) {
+      try {
+        const variants = audioVariants(await assetText(sdk, master));
+        const reads = new Map();
+        await Promise.all(Object.keys(result).map(async key => {
+          const variant = chooseVariant(variants, key);
+          if (!variant) return;
+          if (!reads.has(variant.uri)) {
+            reads.set(variant.uri, assetText(sdk, variant.uri, master).then(playlistBytes).catch(() => null));
+          }
+          const size = await reads.get(variant.uri);
+          if (size) result[key] = { size };
+          else if (variant.avg > 0 && variant.avg <= variant.rate && a.durationInMillis > 0 && a.durationInMillis <= 86400000) {
+            result[key] = { size: Math.round(variant.avg * a.durationInMillis / 8000), estimated: true };
+          }
+        }));
+      } catch (_) { /* Catalog availability survives an unavailable CDN. */ }
+    }
+    return { qualities: result };
+  }
+  // Each provider instance and storefront owns an independent bounded cache.
+  handlers.media.details = async ({ entity }, sdk) => {
+    const id = resourceId(entity.id, true);
+    const hit = detailCache.get(id);
+    if (hit && hit.until > Date.now()) return hit.value;
+    if (detailCache.size >= 64) detailCache.delete(detailCache.keys().next().value);
+    const value = loadDetails(id, sdk);
+    detailCache.set(id, { value, until: Date.now() + 300000 });
+    try {
+      const response = await value;
+      const entries = Object.values(response.qualities);
+      if (!entries.length || entries.some(q => !q.size)) detailCache.delete(id);
+      else if (entries.some(q => q.estimated) && detailCache.get(id)?.value === value) {
+        detailCache.get(id).until = Date.now() + 30000;
+      }
+      return response;
+    } catch (error) {
+      detailCache.delete(id);
+      throw error;
+    }
+  };
+
   function song(row) {
     const a = attributes(row);
     resourceId(row.id, true);
@@ -339,7 +489,7 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks, 
       artists, singerList: artists, album: text(a.albumName) || text(album?.attributes?.name),
       ...(album?.id != null ? { albumId: album.id, album_id: album.id } : {}),
       artwork: artwork(a.artwork), ...(Number.isFinite(duration) && duration >= 0 ? { duration: duration / 1000 } : {}),
-      qualities: Object.fromEntries(qualities.map(quality => [quality, {}])),
+      qualities: trackQualities(a),
       ...(a.releaseDate ? { publishTime: a.releaseDate } : {}),
       ...(a.trackNumber != null ? { trackNumber: a.trackNumber } : {}),
       ...(a.discNumber != null ? { discNumber: a.discNumber } : {}),
@@ -618,10 +768,10 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks, 
     const mapper = types === 'songs' ? song : row => collection(row, kind);
     return offsetPage(group, request, sdk, mapper, limit, count(group.meta && group.meta.total), false);
   }
-  handlers.search = searchCatalog;
+  handlers.search = async (request, sdk) => enrichPage(await searchCatalog(request, sdk), sdk);
   handlers.collections = {
     get: async (request, sdk) => (await collectionGet(request.entity, sdk)).entity,
-    members,
+    members: async (request, sdk) => enrichPage(await members(request, sdk), sdk),
   };
   handlers.discovery = {
     searchSuggestions: async (request, sdk) => {
@@ -980,5 +1130,8 @@ for (const group of ['collections', 'discovery', 'lyrics']) {
     handlers[group][key] = (request, sdk) => regionalHandlers(sdk)[group][key](request, sdk);
   }
 }
+handlers.media.prepare = (request, sdk) => request.qualityDetails === true
+  ? regionalHandlers(sdk).media.details(request, sdk)
+  : defaults.media.prepare(request, sdk);
 bindPageHandlers();
 module.exports = { manifest, handlers };
