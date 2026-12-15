@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { SOURCE_CONFIG, FREE_PLUGINS, DEFAULT_SOURCE } = require('./source-config');
 const { generateSourceHandler } = require('./v2-source-handler');
+const { appleStorefront } = require('./apple-storefront');
 const { distributionBaseUrl } = require('./distribution-url');
 const PLATFORMS = ['am', 'wy', 'qq', 'qq-k', 'kg', 'kw', 'mg', 'bilibili', 'soda'];
 // Independent V2 providers must not leak into the shared V1 free-plugin list.
@@ -53,6 +54,9 @@ exports.handler = async event => {
   catch { return reply(404, JSON.stringify({ error: 'V2 provider unavailable' })); }
   const url = pluginUrl(event, platform, selected);
   let injection = free ? 'const UPDATE_URL = ' + JSON.stringify(url) + ';' : generateSourceHandler(selected.config, platform, selected.key, url);
+  if (platform === 'am') {
+    injection += '\nconst AM_STOREFRONT = ' + JSON.stringify(appleStorefront()) + ';';
+  }
   if (platform === 'soda') {
     for (const [name, value] of [['SODA_DEFAULT_KEY', process.env.SODA_KEY], ['SODA_DEFAULT_SESSIONID', process.env.SODA_SESSIONID]]) {
       if (value?.trim()) injection += '\nconst ' + name + ' = ' + JSON.stringify(value.trim()) + ';';

@@ -3,6 +3,7 @@ const path = require('node:path')
 
 const { SOURCE_CONFIG, FREE_PLUGINS, DEFAULT_SOURCE } = require('./source-config')
 const { generateSourceHandler } = require('./v2-source-handler-eo')
+const { appleStorefront } = require('./apple-storefront')
 const { distributionBaseUrl } = require('./distribution-url')
 
 const PLATFORMS = ['am', 'wy', 'qq', 'qq-k', 'kg', 'kw', 'mg', 'bilibili', 'soda']
@@ -68,6 +69,9 @@ exports.handler = async event => {
   }
   const url = pluginUrl(event, platform, selected)
   let injection = free ? 'const UPDATE_URL = ' + JSON.stringify(url) + ';' : generateSourceHandler(selected.config, platform, selected.key, url)
+  if (platform === 'am') {
+    injection += '\nconst AM_STOREFRONT = ' + JSON.stringify(appleStorefront()) + ';'
+  }
   if (platform === 'soda') {
     for (const [name, value] of [
       ['SODA_DEFAULT_KEY', process.env.SODA_KEY],

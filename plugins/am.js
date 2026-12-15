@@ -9,17 +9,18 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   description: "Apple Music 音源",
   primaryKey: ["id"],
-  supportedSearchType: ["music", "album", "artist", "lyric"],
+  supportedSearchType: ["music", "album", "artist", "sheet", "lyric"],
   supportedQualities: ["320k", "flac", "hires", "dolby"],
   capabilities: [
     "search",
     "collections.get",
     "collections.members",
+    "discovery.playlistTags",
     "discovery.playlists",
     "discovery.charts",
     "discovery.searchSuggestions",
@@ -54,9 +55,6 @@ function pageState(cursor) {
     throw new Error("Invalid provider page cursor");
   }
   return value;
-}
-function pageNumber(cursor) {
-  return pageState(cursor).upstreamPage;
 }
 function pageCursor(upstreamPage, offset) {
   return "v2:" + encodeURIComponent(JSON.stringify({ upstreamPage, offset }));
@@ -139,7 +137,11 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
   const qualities = manifest.supportedQualities.slice();
   const appleOrigin = 'https://music.apple.com';
   const catalogOrigin = 'https://amp-api.music.apple.com';
-  const catalogBase = '/v1/catalog/cn/';
+  const storefront = typeof AM_STOREFRONT === 'string' && /^[a-z]{2}$/i.test(AM_STOREFRONT)
+    ? AM_STOREFRONT.toLowerCase() : 'hk';
+  const catalogBase = '/v1/catalog/' + storefront + '/';
+  const genres = { '14': '流行乐', '21': '摇滚', '18': '嘻哈', '7': '电子乐', '11': '爵士乐', '5': '古典乐' };
+  const themes = { pop: '流行乐', chill: '放松', focus: '专注', workout: '健身', sleep: '睡眠', jazz: '爵士乐', classical: '古典乐' };
   const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
   let cachedToken = null;
   let inflightToken = null;
@@ -220,7 +222,7 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
     if (inflightToken) return inflightToken;
     inflightToken = (async () => {
-      const html = await webText(sdk, '/cn/browse', 20000);
+      const html = await webText(sdk, '/' + storefront + '/browse', 20000);
       const match = /<script\b[^>]*\bsrc=["'](\/assets\/index[^"'\s?#]+\.js)["']/i.exec(html);
       if (!match || !/^\/assets\/index[a-zA-Z0-9._~/-]+\.js$/.test(match[1]) || match[1].includes('..')) {
         throw failure('Cannot locate the Apple Music catalog script');
@@ -261,6 +263,11 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
   async function catalogGet(sdk, path, query = {}) {
     const url = catalogUrl(path);
     for (const name of Object.keys(query)) url.searchParams.set(name, String(query[name]));
+    // Request relationships with the page, avoiding a metadata request per track.
+    if (!url.pathname.endsWith('/search/suggestions')) {
+      url.searchParams.set('include[songs]', 'artists,albums');
+      url.searchParams.set('include[albums]', 'artists');
+    }
     const token = await developerToken(sdk);
     const response = await http(sdk, {
       url: url.href, method: 'GET', headers: {
@@ -302,21 +309,28 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
   function savedMetadata(row) {
     return { attributes: row.attributes, ...(object(row.relationships) ? { relationships: row.relationships } : {}) };
   }
+  function credits(row) {
+    const name = text(row.attributes.artistName).trim();
+    const rows = relationship(row, 'artists')?.data;
+    if (!Array.isArray(rows) || !rows.length) return name ? [{ name }] : [];
+    return rows.map(artist => {
+      const info = object(artist.attributes) ? artist.attributes : {};
+      const label = text(info.name).trim() || (rows.length === 1 ? name : '');
+      return { id: artist.id, name: label, ...(info.artwork ? { avatar: artwork(info.artwork) } : {}) };
+    });
+  }
   function song(row) {
     const a = attributes(row);
     resourceId(row.id, true);
     if (!text(a.name)) throw failure('Apple Music song title is missing');
-    const artistRows = relationship(row, 'artists');
+    const artists = credits(row);
     const albumRows = relationship(row, 'albums');
-    const artists = artistRows && Array.isArray(artistRows.data) ? artistRows.data.map(artist => {
-      const info = object(artist.attributes) ? artist.attributes : {};
-      return { id: artist.id, name: text(info.name), ...(info.artwork ? { avatar: artwork(info.artwork) } : {}) };
-    }) : text(a.artistName).split(/\s*,\s*/).filter(Boolean).map(name => ({ name }));
     const album = albumRows && Array.isArray(albumRows.data) ? albumRows.data[0] : null;
     const duration = a.durationInMillis == null || a.durationInMillis === '' ? NaN : Number(a.durationInMillis);
     return {
       id: row.id, type: 'music', title: a.name, artist: text(a.artistName) || artists.map(item => item.name).join(', '),
-      singerList: artists, album: text(a.albumName), ...(album ? { album_id: album.id } : {}),
+      artists, singerList: artists, album: text(a.albumName) || text(album?.attributes?.name),
+      ...(album?.id != null ? { albumId: album.id, album_id: album.id } : {}),
       artwork: artwork(a.artwork), ...(Number.isFinite(duration) && duration >= 0 ? { duration: duration / 1000 } : {}),
       qualities: Object.fromEntries(qualities.map(quality => [quality, {}])),
       ...(a.releaseDate ? { publishTime: a.releaseDate } : {}),
@@ -331,6 +345,7 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     if (!text(a.name)) throw failure('Apple Music collection title is missing');
     const total = count(a.trackCount);
     return {
+      ...(type === 'album' ? { artists: credits(row) } : {}),
       id: row.id, type, title: a.name, name: a.name, artist: text(a.artistName || a.curatorName),
       artwork: artwork(a.artwork), ...(type === 'artist' ? { avatar: artwork(a.artwork) } : {}),
       description: text(object(a.description) ? a.description.standard || a.description.short : a.description),
@@ -385,31 +400,34 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     if (!object(root.results) || !Array.isArray(root.results[type])) throw failure('Apple Music charts response is invalid');
     return root.results[type];
   }
-  function chartEntity(group) {
+  function chartEntity(group, genre) {
     if (!object(group) || !Array.isArray(group.data)) throw failure('Apple Music chart is invalid');
-    const chart = resourceId(group.chart || 'most-played');
+    const chart = resourceId(group.chart);
     if (!/^[a-zA-Z0-9_-]+$/.test(chart)) throw failure('Apple Music chart ID is invalid');
-    return { id: 'cn:' + chart, type: 'chart', title: text(group.name) || chart,
+    return { id: storefront + ':' + chart + (genre ? ':' + genre : ''), type: 'chart', title: genre ? genres[genre] + '热榜' : text(group.name) || chart,
       ...(group.data[0] && group.data[0].attributes ? { artwork: artwork(group.data[0].attributes.artwork) } : {}) };
   }
-  function chartName(entity) {
-    const match = /^cn:([a-zA-Z0-9_-]+)$/.exec(text(entity.id));
-    if (!match) throw failure('Apple Music chart ID is invalid');
-    return match[1];
+  function chartQuery(entity) {
+    const [region, chart, genre, ...rest] = text(entity.id).split(':');
+    if (region !== storefront || !chart || !/^[a-zA-Z0-9_-]+$/.test(chart) || rest.length ||
+        (genre != null && !Object.prototype.hasOwnProperty.call(genres, genre))) {
+      throw failure('Apple Music chart ID is invalid');
+    }
+    return { chart, ...(genre ? { genre } : {}) };
   }
   async function collectionGet(entity, sdk, includeMembers = false) {
     const type = entityKind(entity);
     if (type === 'chart') {
-      const name = chartName(entity);
-      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', chart: name, limit: 50 });
-      const group = chartGroups(root, 'songs').find(value => value.chart === name);
+      const params = chartQuery(entity);
+      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', ...params, limit: 50 });
+      const group = chartGroups(root, 'songs').find(value => value.chart === params.chart);
       if (!group) throw failure('Apple Music chart is unavailable');
-      return { entity: { ...entity, ...chartEntity(group) } };
+      return { entity: { ...entity, ...chartEntity(group, params.genre) } };
     }
     const names = { sheet: 'playlists', album: 'albums', artist: 'artists' };
     if (!names[type]) throw failure('Unsupported Apple Music collection kind');
     const id = resourceId(entity.id, type !== 'sheet');
-    const relation = type === 'artist' ? 'songs' : 'tracks';
+    const relation = 'tracks';
     const path = catalogBase + names[type] + '/' + encodeURIComponent(id);
     const row = firstResource(await catalogGet(sdk, path, includeMembers && type !== 'sheet' ? { include: relation } : {}));
     if (String(row.id) !== id) throw failure('Apple Music returned a different collection');
@@ -417,20 +435,27 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
   }
   async function members(request, sdk) {
     const type = entityKind(request.entity);
-    if ((type === 'album' || type === 'artist') && typeof sourceCallbacks.members === 'function') {
-      return sourceCallbacks.members(request, sdk);
+    if (type === 'artist') {
+      const albums = request.kind === 'album';
+      if (request.kind && !albums && request.kind !== 'music') throw failure('Unsupported artist member kind');
+      const id = resourceId(request.entity.id, true);
+      const limit = Math.min(25, pageLimit(request));
+      const path = catalogBase + 'artists/' + id + (albums ? '/albums' : '/view/top-songs');
+      const root = await catalogGet(sdk, path, { limit, offset: pageState(request.cursor).offset });
+      return { ...offsetPage(root, request, sdk, albums ? row => collection(row, 'album') : song,
+        limit, count(root.meta && root.meta.total), false), entity: request.entity };
     }
     if (request.kind && request.kind !== 'music') {
       throw failure('Unsupported Apple Music collection member kind');
     }
     const state = pageState(request.cursor);
-    const limit = pageLimit(request);
+    const limit = type === 'chart' ? Math.min(50, pageLimit(request)) : pageLimit(request);
     if (type === 'chart') {
-      const name = chartName(request.entity);
-      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', chart: name, limit, offset: state.offset });
-      const group = chartGroups(root, 'songs').find(value => value.chart === name);
+      const params = chartQuery(request.entity);
+      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', ...params, limit, offset: state.offset });
+      const group = chartGroups(root, 'songs').find(value => value.chart === params.chart);
       if (!group) throw failure('Apple Music chart is unavailable');
-      return { ...offsetPage(group, request, sdk, song, limit, count(group.meta && group.meta.total)), entity: chartEntity(group) };
+      return { ...offsetPage(group, request, sdk, song, limit, count(group.meta && group.meta.total)), entity: chartEntity(group, params.genre) };
     }
     const info = await collectionGet(request.entity, sdk, true);
     let root;
@@ -519,29 +544,24 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     };
   }
 
-  // Source catalog handlers take priority; official handlers fill missing capabilities.
-  manifest.supportedSearchType = ['music', ...(typeof sourceCallbacks.search === 'function' ? ['album', 'artist'] : []), 'lyric'];
-  handlers.search = async (request, sdk) => {
-    if (request.kind && !manifest.supportedSearchType.includes(request.kind)) throw failure('Unsupported Apple Music search kind');
-    if (typeof sourceCallbacks.search === 'function') return sourceCallbacks.search(request, sdk);
+  async function searchCatalog(request, sdk) {
+    const kind = request.kind || 'music';
+    if (!manifest.supportedSearchType.includes(kind)) throw failure('Unsupported Apple Music search kind');
     const query = text(request.query).trim();
     if (!query) return { items: [], nextCursor: null };
+    const types = { music: 'songs', lyric: 'songs', artist: 'artists', album: 'albums', sheet: 'playlists' }[kind];
     const limit = Math.min(25, pageLimit(request));
     const offset = pageState(request.cursor).offset;
-    const root = await catalogGet(sdk, catalogBase + 'search', { term: query, types: 'songs', limit, offset });
+    const root = await catalogGet(sdk, catalogBase + 'search', { term: query, types, limit, offset });
     if (!object(root.results)) throw failure('Apple Music search response is invalid');
-    const group = root.results.songs;
-    if (!object(group)) throw failure('Apple Music search response is invalid');
-    return offsetPage(group, request, sdk, song, limit, count(group.meta && group.meta.total), false);
-  };
+    const group = root.results[types];
+    if (group == null) return { items: [], nextCursor: null };
+    const mapper = types === 'songs' ? song : row => collection(row, kind);
+    return offsetPage(group, request, sdk, mapper, limit, count(group.meta && group.meta.total), false);
+  }
+  handlers.search = searchCatalog;
   handlers.collections = {
-    get: async (request, sdk) => {
-      const type = entityKind(request.entity);
-      if ((type === 'album' || type === 'artist') && typeof sourceCallbacks.collectionGet === 'function') {
-        return sourceCallbacks.collectionGet(request, sdk);
-      }
-      return (await collectionGet(request.entity, sdk)).entity;
-    },
+    get: async (request, sdk) => (await collectionGet(request.entity, sdk)).entity,
     members,
   };
   handlers.discovery = {
@@ -569,7 +589,16 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
       }
       return page;
     },
+    playlistTags: async request => {
+      const data = [{ id: 'hot', title: '热门歌单' }, ...Object.keys(themes).map(id => ({ id, title: themes[id] }))];
+      return pageResult({ data, isEnd: true }, request);
+    },
     playlists: async (request, sdk) => {
+      const tag = request.tag && request.tag.id;
+      if (tag && tag !== 'hot') {
+        if (!Object.prototype.hasOwnProperty.call(themes, tag)) throw failure('Invalid playlist category');
+        return searchCatalog({ ...request, query: themes[tag], kind: 'sheet' }, sdk);
+      }
       const state = pageState(request.cursor);
       const offset = state.linglanRemoteOffset ?? (state.upstreamPage - 1) * 25;
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) throw failure('Apple Music playlist cursor is invalid');
@@ -608,7 +637,13 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     },
     charts: async (request, sdk) => {
       const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', limit: 50 });
-      return pageResult({ data: chartGroups(root, 'songs').map(chartEntity), isEnd: true }, request);
+      const groups = chartGroups(root, 'songs');
+      const data = groups.map(group => chartEntity(group));
+      const top = groups.find(group => group.chart === 'most-played');
+      if (top) for (const genre of Object.keys(genres)) {
+        data.push(chartEntity({ chart: top.chart, data: [] }, genre));
+      }
+      return pageResult({ data, isEnd: true }, request);
     },
   };
   // A source may already return its complete native descriptor (Ikun).
@@ -647,7 +682,6 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
 function operations(sdk) {
   // Generic Apple Music adapter. Provider HTTP functions are injected at distribution.
   // HLS parsing, AES-128-CBC and audio decoding belong to Rust.
-  const AM_PAGE_SIZE = 20;
   const AM_QUALITIES = ["320k", "flac", "hires", "dolby"];
   const AM_PUBLIC_KEY = "skd://itunes.apple.com/P000000000/s1/e1";
 
@@ -658,12 +692,6 @@ function operations(sdk) {
     const id = String((item && item.id) || "");
     if (!/^[1-9]\d*$/.test(id)) throw new Error("Apple Music：歌曲或作品 ID 无效");
     return id;
-  }
-  function amPage(page) {
-    const value = Number(page == null ? 1 : page);
-    if (!Number.isSafeInteger(value) || value < 1 || value > 10000)
-      throw new Error("Apple Music：页码无效");
-    return value;
   }
   function amEnvelope(value) {
     if (typeof value === "string") {
@@ -685,79 +713,6 @@ function operations(sdk) {
       throw new Error("Apple Music：请求失败，请检查音源 Key 或稍后重试");
     }
   }
-  function amImage(value) {
-    return amText(value)
-      .replace(/\{w\}|\{h\}|\{size\}/g, "600")
-      .replace(/\{f\}/g, "jpg");
-  }
-  function amDuration(raw) {
-    if (raw.durationInMillis != null) {
-      const ms = Number(raw.durationInMillis);
-      return Number.isFinite(ms) && ms > 0 ? ms / 1000 : 0;
-    }
-    const value = raw.duration;
-    if (typeof value === "string" && value.includes(":")) {
-      const parts = value.split(":").map(Number);
-      return parts.every((n) => Number.isFinite(n) && n >= 0)
-        ? parts.reduce((a, b) => a * 60 + b, 0)
-        : 0;
-    }
-    const n = Number(value);
-    return Number.isFinite(n) && n > 0 ? (n > 1000 ? n / 1000 : n) : 0;
-  }
-  function amSong(raw) {
-    const id = String(raw.songId || raw.id || "");
-    const title = amText(raw.songName || raw.name || raw.title);
-    if (!/^[1-9]\d*$/.test(id) || !title) return null;
-    const singers = (Array.isArray(raw.artists) ? raw.artists : [])
-      .filter((a) => a && a.name)
-      .map((a) => ({ id: String(a.id || ""), name: a.name, avatar: amImage(a.cover) }));
-    const qualities = {};
-    for (const q of AM_QUALITIES) {
-      if (raw.quality && Object.prototype.hasOwnProperty.call(raw.quality, q)) {
-        const detail = raw.quality[q];
-        qualities[q] =
-          typeof detail === "object" && detail ? { ...detail } : { filesize: Number(detail) || 0 };
-      }
-    }
-    if (!Object.keys(qualities).length) qualities["320k"] = {};
-    return {
-      id,
-      title,
-      artist: amText(raw.artistName || raw.artist) || singers.map((a) => a.name).join("、"),
-      singerList: singers,
-      album: amText(raw.albumName || raw.album),
-      album_id: String(raw.albumId || ""),
-      artwork: amImage(raw.coverUrl || raw.cover),
-      duration: amDuration(raw),
-      qualities,
-    };
-  }
-  function amCollection(raw, type) {
-    const id = String(raw.id || raw[type + "Id"] || "");
-    const title = amText(raw.name || raw[type + "Name"] || raw.title);
-    if (!/^[1-9]\d*$/.test(id) || !title) return null;
-    return {
-      id,
-      title,
-      name: title,
-      artist: amText(raw.artistName || raw.artist),
-      artwork: amImage(raw.coverUrl || raw.cover),
-      description: amText(raw.description),
-    };
-  }
-  function amRows(root, type) {
-    return (Array.isArray(root.data) ? root.data : [])
-      .filter((row) => row && typeof row === "object")
-      .map((row) => (type === "music" ? amSong(row) : amCollection(row, type)))
-      .filter(Boolean);
-  }
-  function amResult(root, type) {
-    const result = { isEnd: root.hasNext !== true, data: amRows(root, type) };
-    const total = Number(root.total);
-    if (root.total != null && Number.isSafeInteger(total) && total >= 0) result.total = total;
-    return result;
-  }
   function amKeyEndpoint(value) {
     let path = amText(value) || "/music/key";
     const origin = typeof API_URL === "string" ? API_URL.replace(/\/$/, "") : "";
@@ -767,47 +722,6 @@ function operations(sdk) {
       throw new Error("Apple Music：解密接口地址无效");
     }
     return path;
-  }
-
-  async function search(query, page = 1, type = "music") {
-    const kinds = { music: "song", lyric: "song", album: "album", artist: "artist" };
-    if (!kinds[type] || !amText(query).trim()) return { isEnd: true, data: [] };
-    const root = await amPost("/music/search", {
-      source: "am",
-      keyword: query.trim(),
-      type: kinds[type],
-      page: amPage(page),
-      limit: AM_PAGE_SIZE,
-    });
-    return amResult(root, type === "lyric" ? "music" : type);
-  }
-
-  async function getAlbumInfo(item, page = 1) {
-    const root = await amPost("/music/album", {
-      source: "am",
-      musicId: amId(item),
-      page: amPage(page),
-      limit: 100,
-    });
-    return {
-      isEnd: root.hasNext !== true,
-      albumItem: (root.info && amCollection(root.info, "album")) || item,
-      musicList: amRows(root, "music"),
-    };
-  }
-
-  async function getArtistWorks(item, page = 1, type = "music") {
-    if (type !== "music" && type !== "album") return { isEnd: true, data: [] };
-    return amResult(
-      await amPost("/music/artist", {
-        source: "am",
-        musicId: amId(item),
-        view: type === "music" ? "songs" : "albums",
-        page: amPage(page),
-        limit: AM_PAGE_SIZE,
-      }),
-      type,
-    );
   }
 
   async function getLyric(item) {
@@ -868,28 +782,10 @@ function operations(sdk) {
     return root.data;
   }
 
-  return { search, getAlbumInfo, getArtistWorks, getLyric, getMediaSource, getAppleMusicKey };
+  return { getLyric, getMediaSource, getAppleMusicKey };
 }
 
 const handlers = {
-  search: async (request, sdk) =>
-    pageResult(
-      await operations(sdk).search(request.query, pageNumber(request.cursor), request.kind),
-      request,
-    ),
-  collections: {
-    get: async ({ entity }, sdk) =>
-      entityKind(entity) === "artist"
-        ? entity
-        : { ...entity, ...(await operations(sdk).getAlbumInfo(entity)).albumItem },
-    members: async (request, sdk) =>
-      pageResult(
-        await (entityKind(request.entity) === "artist"
-          ? operations(sdk).getArtistWorks(request.entity, pageNumber(request.cursor), request.kind)
-          : operations(sdk).getAlbumInfo(request.entity, pageNumber(request.cursor))),
-        request,
-      ),
-  },
   media: {
     prepare: async ({ entity, quality }) => ({
       protocol: "lx",
@@ -932,6 +828,7 @@ function bindPageHandlers() {
       const context = {
         provider: manifest.id,
         version: manifest.version,
+        storefront: typeof AM_STOREFRONT === "string" ? AM_STOREFRONT : "hk",
         source: manifest.srcUrl,
         capability,
         entity: entity
@@ -980,13 +877,10 @@ function bindPageHandlers() {
   }
 }
 // Sources supply private callbacks; official Apple capabilities always initialize once.
-// The default callbacks retain Ikun's source catalog and complete native media contract.
+// Only media, licensing and lyric callbacks depend on the selected source.
 const appleSourceCallbacks = typeof createAppleMusicSourceCallbacks === "function"
   ? createAppleMusicSourceCallbacks()
   : {
-      search: handlers.search,
-      collectionGet: handlers.collections.get,
-      members: handlers.collections.members,
       resolve: handlers.media.resolve,
       license: handlers.media.license,
       lyrics: handlers.lyrics.get,

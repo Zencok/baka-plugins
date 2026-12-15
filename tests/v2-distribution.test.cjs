@@ -7,6 +7,29 @@ const { SOURCE_CONFIG } = require('../functions/source-config');
 const plugin = require('../functions/v2-plugin');
 const subscription = require('../functions/v2-subscription');
 
+test('V2 Apple packages use only a normalized deployment storefront', async () => {
+  const previous = process.env.AM_STOREFRONT;
+  try {
+    for (const endpoint of [plugin, require('../functions/v2-plugin-eo')]) {
+      for (const source of ['ikun', 'linglan']) {
+        for (const [raw, expected] of [[undefined, 'hk'], [' JP ', 'jp'], ['us', 'us'], ['cn/extra', 'hk'], ['KR', 'hk']]) {
+          if (raw === undefined) delete process.env.AM_STOREFRONT;
+          else process.env.AM_STOREFRONT = raw;
+          const response = await endpoint.handler({
+            httpMethod: 'GET',
+            queryStringParameters: { plugin: 'am', source, key: 'fixture', storefront: 'gb' },
+          });
+          assert.equal(response.statusCode, 200);
+          assert.deepEqual(response.body.match(/const AM_STOREFRONT = "[a-z]+";/g), [`const AM_STOREFRONT = "${expected}";`]);
+        }
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.AM_STOREFRONT;
+    else process.env.AM_STOREFRONT = previous;
+  }
+});
+
 test('V1/V2 links prefer event baseUrl and fall back to deployment URLs', async () => {
   const v1Plugin = require('../functions/plugin');
   const v1Subscription = require('../functions/subscription');
@@ -248,7 +271,7 @@ test('every configured V2 source emits loadable SDK-only providers and correct q
       vm.runInNewContext(served.body, scope, { timeout: 1000 });
       const manifest = scope.module.exports.manifest;
       assert.equal(manifest.sourceId, platform + '.v1');
-      assert.equal(manifest.version, platform === 'qq-k' ? '1.0.3' : platform === 'soda' ? '1.1.1' : platform === 'kg' ? '1.1.1' : platform === 'kw' ? '1.1.6' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.0' : platform === 'am' ? '1.0.5' : platform === 'qq' ? '1.1.4' : '1.0.5');
+      assert.equal(manifest.version, platform === 'qq-k' ? '1.0.3' : platform === 'soda' ? '1.1.1' : platform === 'kg' ? '1.1.1' : platform === 'kw' ? '1.1.6' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.0' : platform === 'am' ? '1.0.6' : platform === 'qq' ? '1.1.4' : '1.0.5');
       if (config.plugins[platform + '.js']) assert.deepEqual(Array.from(manifest.supportedQualities), config.plugins[platform + '.js']);
       assert.doesNotMatch(served.body, /axios(?:_1)?\s*[.(]|crypto-js|require\(/);
     }

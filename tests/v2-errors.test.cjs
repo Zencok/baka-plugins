@@ -18,7 +18,7 @@ function load(id) {
       generateSourceHandler(SOURCE_CONFIG.ikun, "am", "fixture-key", ""),
     );
   }
-  const scope = { module: { exports: {} } };
+  const scope = { module: { exports: {} }, URL, URLSearchParams };
   vm.runInNewContext(source, scope);
   return scope.module.exports.handlers;
 }
@@ -340,20 +340,17 @@ for (const id of ["am", "wy", "qq", "kg", "kw", "mg", "bilibili"]) {
 test("Apple album browsing fetches one upstream page and reaches the exact final track", async () => {
   const calls = [];
   const sdk = sdkFor((req) => {
-    const body = JSON.parse(req.body);
-    calls.push(body.page);
-    assert.equal(body.limit, 100);
-    const begin = (body.page - 1) * 100;
-    return {
-      body: {
-        code: 200,
-        hasNext: body.page < 3,
-        data: Array.from({ length: Math.min(100, 205 - begin) }, (_, i) => ({
-          id: String(begin + i + 1),
-          name: "Track",
-        })),
-      },
-    };
+    const { pathname } = new URL(req.url);
+    if (pathname.endsWith("/browse")) return { body: '<script src="/assets/index-test.js"></script>' };
+    if (pathname.endsWith(".js")) return { body: "eyJ0.eyJ0.fixture" };
+    calls.push(pathname);
+    const data = Array.from({ length: 205 }, (_, i) => ({
+      id: String(i + 1), attributes: { name: "Track" },
+    }));
+    return { body: { data: [{
+      id: "123", attributes: { name: "Album", trackCount: 205 },
+      relationships: { tracks: { data } },
+    }] } };
   });
   const handlers = load("am");
   const album = { ...request, entity: { id: "123", type: "album" }, limit: 30 };
@@ -370,7 +367,7 @@ test("Apple album browsing fetches one upstream page and reaches the exact final
     ids,
     Array.from({ length: 205 }, (_, i) => String(i + 1)),
   );
-  assert.deepEqual(calls, [1, 1, 1, 1, 2, 2, 2, 2, 3]);
+  assert.deepEqual(calls, Array(7).fill("/v1/catalog/hk/albums/123"));
 });
 test("NetEase ordinary chart browsing fetches only one bounded song-details page", async () => {
   const details = [];

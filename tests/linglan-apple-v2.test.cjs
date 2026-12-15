@@ -137,11 +137,14 @@ function catalogFixture(override = () => undefined) {
       assert.equal(headers['x-api-key'], undefined);
       assert.ok(!request.url.includes(card));
       if (url.pathname.endsWith('/search')) {
-        assert.equal(url.searchParams.get('types'), 'songs');
+        const type = url.searchParams.get('types');
+        const id = { albums: '9', artists: '8', playlists: 'pl.fixture' }[type];
+        if (id) return { results: { [type]: { data: [collection(id, type)] } } };
+        assert.equal(type, 'songs');
         const offset = Number(url.searchParams.get('offset') || 0);
         const size = Math.max(0, Math.min(Number(url.searchParams.get('limit')), 3, 4 - offset));
         return { results: { songs: { data: Array.from({ length: size }, (_, index) => song(offset + index + 1)),
-          ...(offset + size < 4 ? { next: '/v1/catalog/cn/search?offset=' + (offset + size) } : {}) } } };
+          ...(offset + size < 4 ? { next: '/v1/catalog/hk/search?offset=' + (offset + size) } : {}) } } };
       }
       if (url.pathname.endsWith('/search/suggestions')) {
         assert.equal(url.searchParams.get('kinds'), 'terms');
@@ -155,13 +158,20 @@ function catalogFixture(override = () => undefined) {
         relationships: { lyrics: { data: [{ attributes: { ttml } }] } } }] };
       if (/\/albums\/\d+$/.test(url.pathname)) return { data: [{ ...collection('9', 'albums'),
         relationships: { tracks: { data: [song(1), song(2)] } } }] };
+      if (url.pathname.endsWith('/artists/8/view/top-songs') || url.pathname.endsWith('/artists/8/albums')) {
+        const rows = url.pathname.endsWith('/albums') ? [collection('9', 'albums'), collection('7', 'albums')] : [song(1), song(2)];
+        const offset = Number(url.searchParams.get('offset') || 0);
+        const data = rows.slice(offset, offset + Number(url.searchParams.get('limit')));
+        const end = offset + data.length;
+        return { data, ...(end < rows.length ? { next: url.pathname + '?offset=' + end } : {}) };
+      }
       if (/\/artists\/\d+$/.test(url.pathname)) return { data: [{ ...collection('8', 'artists'),
-        relationships: { songs: { data: [song(1), song(2)] } } }] };
+        relationships: {} }] };
       if (url.pathname.endsWith('/playlists/pl.fixture/tracks')) {
         const offset = Number(url.searchParams.get('offset') || 0);
         const size = Math.max(0, Math.min(Number(url.searchParams.get('limit')), 2, 3 - offset));
         return { data: Array.from({ length: size }, (_, index) => song(offset + index + 1)),
-          ...(offset + size < 3 ? { next: '/v1/catalog/cn/playlists/pl.fixture/tracks?offset=' + (offset + size) } : {}) };
+          ...(offset + size < 3 ? { next: '/v1/catalog/hk/playlists/pl.fixture/tracks?offset=' + (offset + size) } : {}) };
       }
       if (url.pathname.endsWith('/playlists/pl.fixture')) return { data: [collection('pl.fixture')] };
       if (url.pathname.endsWith('/charts')) {
@@ -213,19 +223,19 @@ function redirectedCatalogFixture(mode = () => 'same-origin') {
     assert.equal(headers.authorization, undefined);
     assert.ok(!JSON.stringify(request).includes(card));
     const policy = mode();
-    if (url.pathname === '/cn/browse') {
-      const destinations = { 'same-origin': 'https://music.apple.com/cn/new',
-        'cross-origin': 'https://evil.test/cn/new', loop: '/cn/new',
-        downgrade: 'http://music.apple.com/cn/new', credentials: 'https://user:password@music.apple.com/cn/new',
-        excessive: '/cn/redirect-1' };
+    if (url.pathname === '/hk/browse') {
+      const destinations = { 'same-origin': 'https://music.apple.com/hk/new',
+        'cross-origin': 'https://evil.test/hk/new', loop: '/hk/new',
+        downgrade: 'http://music.apple.com/hk/new', credentials: 'https://user:password@music.apple.com/hk/new',
+        excessive: '/hk/redirect-1' };
       return { __http: { status: 301, headers: policy === 'missing-location' ? {} : { Location: destinations[policy] }, body: '' } };
     }
-    if (policy === 'loop') return { __http: { status: 302, headers: { location: '/cn/browse' }, body: '' } };
+    if (policy === 'loop') return { __http: { status: 302, headers: { location: '/hk/browse' }, body: '' } };
     if (policy === 'excessive') {
       const next = Number(url.pathname.split('-').at(-1)) + 1;
-      return { __http: { status: 307, headers: { LOCATION: '/cn/redirect-' + next }, body: '' } };
+      return { __http: { status: 307, headers: { LOCATION: '/hk/redirect-' + next }, body: '' } };
     }
-    if (url.pathname === '/cn/new') return '<script type="module" src="/assets/index~B8RKPfmaCI.js"></script>';
+    if (url.pathname === '/hk/new') return '<script type="module" src="/assets/index~B8RKPfmaCI.js"></script>';
     assert.equal(url.pathname, '/assets/index~B8RKPfmaCI.js');
     return 'const token="' + token + '";';
   });
@@ -258,24 +268,6 @@ function ikunFixture() {
     assert.equal(body.source, 'am');
     assert.equal(Object.hasOwn(body, 'authst'), !!request.nativeSession);
     if (request.nativeSession) { assert.equal(body.authst, card); delete body.authst; }
-    const songs = [{ id: '101', name: 'Ikun song 1' }, { id: '102', name: 'Ikun song 2' }];
-    if (routePath === '/music/search') {
-      assert.ok(['song', 'album', 'artist'].includes(body.type));
-      assert.equal(body.page, 1);
-      assert.equal(body.limit, 20);
-      return { code: 200, hasNext: false, total: 2, data: body.type === 'song' ? songs
-        : [{ id: '9', name: 'Ikun ' + body.type + ' 1' }, { id: '8', name: 'Ikun ' + body.type + ' 2' }] };
-    }
-    if (routePath === '/music/album') {
-      assert.deepEqual(body, { source: 'am', musicId: '9', page: 1, limit: 100 });
-      return { code: 200, hasNext: false, info: { id: '9', name: 'Ikun album detail' }, data: songs };
-    }
-    if (routePath === '/music/artist') {
-      assert.deepEqual(body, { source: 'am', musicId: '8', view: body.view, page: 1, limit: 20 });
-      assert.ok(['songs', 'albums'].includes(body.view));
-      return { code: 200, hasNext: false, data: body.view === 'songs' ? songs
-        : [{ id: '9', name: 'Ikun artist album 1' }, { id: '7', name: 'Ikun artist album 2' }] };
-    }
     if (routePath === '/music/lyric') {
       assert.deepEqual(body, { source: 'am', musicId: '123' });
       return { code: 200, data: { ttml, trans: 'source translation', roma: 'source romanization',
@@ -288,7 +280,7 @@ function ikunFixture() {
 
 function suggestionsFixture(reply) {
   return catalogFixture((request, url) => {
-    if (url.pathname !== '/v1/catalog/cn/search/suggestions') return;
+    if (url.pathname !== '/v1/catalog/hk/search/suggestions') return;
     assert.equal(url.origin, 'https://amp-api.music.apple.com');
     assert.equal(request.method, 'GET');
     assert.equal(url.searchParams.get('kinds'), 'terms');
@@ -326,7 +318,7 @@ test('Apple official catalog and HLS implementation live in the checked-in templ
   const distributionSource = fs.readFileSync(path.join(__dirname, '../functions/linglan-apple-source.js'), 'utf8');
   assert.match(templateSource, /function configureAppleMusicDirectProvider\(/);
   for (const literal of ['https://music.apple.com', 'https://amp-api.music.apple.com',
-    '/v1/catalog/cn/', '#EXT-X-STREAM-INF', 'AMPWebPlay']) {
+    '/v1/catalog/', '#EXT-X-STREAM-INF', 'AMPWebPlay']) {
     assert.ok(templateSource.includes(literal), 'official template contains ' + literal);
     assert.equal(distributionSource.includes(literal), false, 'source injector must not own ' + literal);
   }
@@ -352,7 +344,7 @@ test('Uninjected Apple template independently runs official search, collections,
   }
   assert.deepEqual((await enumerate(plugin, 'discovery.playlists', {})).map(item => item.id), ['pl.fixture']);
   const charts = await enumerate(plugin, 'discovery.charts', {});
-  assert.equal(charts.length, 1);
+  assert.equal(charts[0].id, 'hk:most-played');
   assert.deepEqual((await enumerate(plugin, 'collections.members', { entity: charts[0], kind: 'music' }))
     .map(item => item.id), ['1', '2', '3']);
   assert.equal((await invoke(plugin, 'lyrics.get', { entity: { id: '123' } })).rawLrc, ttml);
@@ -390,7 +382,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
     const am = JSON.parse(response.body).plugins.find(item => /Apple Music/.test(item.name));
     assert.equal(Boolean(am), version === 2);
     if (am) {
-      assert.equal(am.version, '1.0.5');
+      assert.equal(am.version, '1.0.6');
       assert.equal(new URL(am.url).searchParams.get('key'), card);
     }
   }
@@ -399,11 +391,11 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
   assert.equal(plugin.manifest.id, 'cc.baka.am');
   assert.equal(plugin.manifest.sourceId, 'am.v1');
   assert.deepEqual(Array.from(plugin.manifest.supportedQualities), qualities);
-  assert.deepEqual(Array.from(plugin.manifest.supportedSearchType), ['music', 'lyric']);
+  assert.deepEqual(Array.from(plugin.manifest.supportedSearchType).sort(), ['album', 'artist', 'lyric', 'music', 'sheet']);
   for (const capability of plugin.manifest.capabilities) {
     assert.equal(typeof capability.split('.').reduce((value, key) => value && value[key], plugin.handlers), 'function', capability);
   }
-  for (const capability of ['discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions', 'collections.get', 'collections.members', 'lyrics.get', 'media.resolve', 'media.license']) {
+  for (const capability of ['discovery.playlistTags', 'discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions', 'collections.get', 'collections.members', 'lyrics.get', 'media.resolve', 'media.license']) {
     assert.ok(plugin.manifest.capabilities.includes(capability), capability);
   }
   assert.equal(plugin.manifest.capabilities.includes('discovery.hotSearch'), false);
@@ -415,11 +407,10 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
 test('Both AM sources declare and execute official suggestions independently of the injected source callbacks', async () => {
   for (const source of ['linglan', 'ikun']) {
     const plugin = loadSource(await generated(source), catalogFixture());
-    assert.equal(plugin.manifest.version, '1.0.5');
+    assert.equal(plugin.manifest.version, '1.0.6');
     assert.deepEqual(Array.from(plugin.manifest.supportedQualities), source === 'linglan' ? qualities : ikunQualities);
-    assert.deepEqual(Array.from(plugin.manifest.supportedSearchType), source === 'linglan'
-      ? ['music', 'lyric'] : ['music', 'album', 'artist', 'lyric']);
-    for (const capability of ['discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions',
+    assert.deepEqual(Array.from(plugin.manifest.supportedSearchType).sort(), ['album', 'artist', 'lyric', 'music', 'sheet']);
+    for (const capability of ['discovery.playlistTags', 'discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions',
       'collections.get', 'collections.members']) {
       assert.ok(plugin.manifest.capabilities.includes(capability), source + ':' + capability);
       assert.equal(typeof capability.split('.').reduce((value, key) => value && value[key], plugin.handlers), 'function');
@@ -445,7 +436,19 @@ for (const source of ['linglan', 'ikun']) test(`${source} discovers public playl
   const lists = await enumerate(plugin, 'discovery.playlists', {});
   assert.deepEqual(lists.map(item => item.id), ['pl.fixture']);
   const charts = await enumerate(plugin, 'discovery.charts', {});
-  assert.deepEqual(charts.map(item => item.id), ['cn:most-played']);
+  assert.equal(charts[0].id, 'hk:most-played');
+  const genre = charts.find(item => item.id === 'hk:most-played:14');
+  assert.ok(genre);
+  assert.deepEqual((await enumerate(plugin, 'collections.members', { entity: genre, kind: 'music' })).map(item => item.id), ['1', '2', '3']);
+  assert.equal(new URL(plugin.calls.at(-1).url).searchParams.get('genre'), '14');
+  const tags = await enumerate(plugin, 'discovery.playlistTags', {});
+  const tag = tags.find(item => item.id === 'pop');
+  assert.ok(tag);
+  assert.deepEqual((await enumerate(plugin, 'discovery.playlists', { tag })).map(item => item.id), ['pl.fixture']);
+  const tagged = new URL(plugin.calls.at(-1).url);
+  assert.equal(tagged.pathname, '/v1/catalog/hk/search');
+  assert.equal(tagged.searchParams.get('types'), 'playlists');
+  assert.ok(tagged.searchParams.get('term'));
   for (const entity of [lists[0], { ...lists[0], type: 'playlist' }, charts[0]]) {
     const detail = await invoke(plugin, 'collections.get', { entity });
     assert.equal(detail.id, entity.id);
@@ -456,40 +459,54 @@ for (const source of ['linglan', 'ikun']) test(`${source} discovers public playl
   assert.equal(plugin.calls.filter(call => new URL(call.url).pathname.endsWith('/browse')).length, 1);
 });
 
-test('Ikun source search retains all four kinds, original payloads and source pagination without Apple preflight', async () => {
-  const plugin = loadSource(await generated('ikun'), ikunFixture());
-  for (const [kind, wireType] of [['music', 'song'], ['lyric', 'song'], ['album', 'album'], ['artist', 'artist']]) {
-    const before = plugin.calls.length;
-    const rows = await enumerate(plugin, 'search', { query: '  source fixture  ', kind });
-    assert.deepEqual(rows.map(item => item.title), kind === 'music' || kind === 'lyric'
-      ? ['Ikun song 1', 'Ikun song 2'] : ['Ikun ' + kind + ' 1', 'Ikun ' + kind + ' 2']);
-    assert.equal(plugin.calls.length, before + 2, 'source result is sliced locally at limit 1');
-    for (const call of plugin.calls.slice(before)) {
-      assert.equal(call.url, ikunOrigin + '/app/search');
-      assert.deepEqual(JSON.parse(call.body), { source: 'am', keyword: 'source fixture', type: wireType, page: 1, limit: 20, authst: card });
+for (const source of ['linglan', 'ikun']) test(`${source} searches all Apple kinds and opens official album and artist members`, async () => {
+  const plugin = loadSource(await generated(source), catalogFixture());
+  for (const [kind, type, ids] of [
+    ['music', 'songs', ['1', '2', '3', '4']], ['lyric', 'songs', ['1', '2', '3', '4']],
+    ['album', 'albums', ['9']], ['artist', 'artists', ['8']], ['sheet', 'playlists', ['pl.fixture']],
+  ]) {
+    const rows = await enumerate(plugin, 'search', { query: 'catalog fixture', kind });
+    assert.deepEqual(rows.map(item => item.id), ids);
+    assert.ok(rows.every(item => item.type === (kind === 'lyric' ? 'music' : kind)));
+    const search = new URL(plugin.calls.at(-1).url);
+    assert.equal(search.pathname, '/v1/catalog/hk/search');
+    assert.equal(search.searchParams.get('types'), type);
+    if (kind === 'artist' || kind === 'album') {
+      const entity = rows[0];
+      assert.equal((await invoke(plugin, 'collections.get', { entity })).title, 'Collection ' + entity.id);
+      assert.deepEqual((await enumerate(plugin, 'collections.members', { entity, kind: 'music' })).map(item => item.id), ['1', '2']);
+      if (kind === 'artist') {
+        assert.deepEqual((await enumerate(plugin, 'collections.members', { entity, kind: 'album' })).map(item => item.id), ['9', '7']);
+      }
     }
+  }
+  assert.ok(plugin.calls.every(call => ['https://music.apple.com', 'https://amp-api.music.apple.com'].includes(new URL(call.url).origin)));
+  assert.ok(plugin.calls.every(call => !JSON.stringify(call).includes(card)));
+});
+
+test('Apple storefront is selected at generation and defaults to hk', async () => {
+  const previous = process.env.AM_STOREFRONT;
+  try {
+    for (const region of ['us', undefined]) {
+      if (region) process.env.AM_STOREFRONT = region;
+      else delete process.env.AM_STOREFRONT;
+      const plugin = await load(catalogFixture());
+      await invoke(plugin, 'search', { query: 'fixture', kind: 'artist', limit: 1 });
+      assert.equal(new URL(plugin.calls.at(-1).url).pathname, '/v1/catalog/' + (region || 'hk') + '/search');
+    }
+  } finally {
+    if (previous === undefined) delete process.env.AM_STOREFRONT;
+    else process.env.AM_STOREFRONT = previous;
   }
 });
 
-test('Ikun source album, artist members and rich lyrics retain source precedence without any Apple request', async () => {
+test('Ikun rich lyrics retain source precedence without Apple preflight', async () => {
   const plugin = loadSource(await generated('ikun'), ikunFixture());
-  const album = { id: '9', type: 'album' };
-  const artist = { id: '8', type: 'artist', title: 'Source artist' };
-  assert.equal((await invoke(plugin, 'collections.get', { entity: album })).title, 'Ikun album detail');
-  const beforeArtist = plugin.calls.length;
-  assert.deepEqual(plain(await invoke(plugin, 'collections.get', { entity: artist })), artist);
-  assert.equal(plugin.calls.length, beforeArtist, 'existing source artist detail is the original entity');
-  for (const entity of [album, artist]) {
-    assert.deepEqual((await enumerate(plugin, 'collections.members', { entity, kind: 'music' })).map(item => item.id), ['101', '102']);
-  }
-  assert.deepEqual((await enumerate(plugin, 'collections.members', { entity: artist, kind: 'album' })).map(item => item.id), ['9', '7']);
   assert.deepEqual(plain(await invoke(plugin, 'lyrics.get', { entity: { id: '123' } })), {
     rawLrc: ttml, format: 'ttml', translation: 'source translation', romanization: 'source romanization',
     ttml, chroma: 'source chroma', chase: 'source chase',
   });
   assert.ok(plugin.calls.every(call => new URL(call.url).origin === ikunOrigin));
-  assert.ok(plugin.calls.some(call => call.url.endsWith('/app/album')));
-  assert.ok(plugin.calls.some(call => call.url.endsWith('/app/artist')));
   assert.equal(plugin.calls.at(-1).url, ikunOrigin + '/app/lyric');
 });
 
@@ -667,7 +684,7 @@ test('Linglan catalog uses official token bootstrap and raw attributes; paging b
   const searches = requests.filter(url => url.pathname.endsWith('/search'));
   assert.ok(searches.every(url => url.searchParams.get('term') === request.query));
   assert.ok(searches.some(url => url.searchParams.get('offset') === '3'), 'follow the real short-page offset');
-  assert.ok(searches.every(url => url.pathname.startsWith('/v1/catalog/cn/')));
+  assert.ok(searches.every(url => url.pathname.startsWith('/v1/catalog/hk/')));
 });
 
 test('Linglan Apple bootstrap follows public same-origin 301 and accepts the current tilde asset name', async () => {
@@ -675,7 +692,7 @@ test('Linglan Apple bootstrap follows public same-origin 301 and accepts the cur
   const page = await invoke(plugin, 'search', { query: 'fixture', kind: 'music', limit: 1 });
   assert.equal(page.items[0].title, 'Track 1');
   assert.deepEqual(plugin.calls.map(call => new URL(call.url).pathname), [
-    '/cn/browse', '/cn/new', '/assets/index~B8RKPfmaCI.js', '/v1/catalog/cn/search',
+    '/hk/browse', '/hk/new', '/assets/index~B8RKPfmaCI.js', '/v1/catalog/hk/search',
   ]);
   assert.ok(plugin.calls.every(call => call.maxRedirects === 0), 'only the source-controlled public hop loop may follow redirects');
 });
@@ -707,7 +724,7 @@ test('Linglan detail, playlist and chart handlers retain native collection IDs a
   const members = await enumerate(plugin, 'collections.members', { entity: playlist, kind: 'music' });
   assert.deepEqual(members.map(item => item.id), ['1', '2', '3']);
   const charts = await enumerate(plugin, 'discovery.charts', {});
-  assert.equal(charts.length, 1);
+  assert.equal(charts[0].id, 'hk:most-played');
   const tracks = await enumerate(plugin, 'collections.members', { entity: charts[0], kind: 'music' });
   assert.deepEqual(tracks.map(item => item.id), ['1', '2', '3']);
   const suggestions = await enumerate(plugin, 'discovery.searchSuggestions', { query: 'fi' });
@@ -717,6 +734,10 @@ test('Linglan detail, playlist and chart handlers retain native collection IDs a
 for (const [type, id, relation] of [['album', '9', 'tracks'], ['artist', '8', 'songs']]) for (const limit of [1, 100]) {
   test(`Linglan ${type} members reject incomplete included data against a known total at limit ${limit}`, async () => {
     const plugin = await load(catalogFixture((request, url) => {
+      if (type === 'artist' && url.pathname.endsWith('/artists/8/view/top-songs')) {
+        const offset = Number(url.searchParams.get('offset') || 0);
+        return { data: [song(1), song(2)].slice(offset, offset + limit), meta: { total: 3 } };
+      }
       if (url.pathname.endsWith('/' + (type === 'album' ? 'albums' : 'artists') + '/' + id)) {
         const row = collection(id, type === 'album' ? 'albums' : 'artists');
         row.attributes.trackCount = 3;
@@ -730,6 +751,28 @@ for (const [type, id, relation] of [['album', '9', 'tracks'], ['artist', '8', 's
   });
 }
 
+for (const source of ['ikun', 'linglan']) test(source + ' songs open their actual album and all credited artists', async () => {
+  const plugin = loadSource(await generated(source), catalogFixture((request, url) => {
+    if (url.pathname.endsWith('/search')) {
+      assert.equal(url.searchParams.get('include[songs]'), 'artists,albums');
+      const row = { ...song(7), relationships: {
+        albums: { data: [{ id: '9' }] },
+        artists: { data: [{ id: '8', attributes: { name: 'One' } }, { id: '6', attributes: { name: 'Two' } }] },
+      } };
+      const single = { ...song(8), relationships: { artists: { data: [{ id: '8' }] } } };
+      return { results: { songs: { data: [row, single] } } };
+    }
+    if (url.pathname.endsWith('/artists/6')) return { data: [collection('6', 'artists')] };
+  }));
+  const [track, single] = (await invoke(plugin, 'search', { query: 'test', kind: 'music', limit: 5 })).items;
+  assert.equal(track.albumId, '9');
+  assert.deepEqual(plain(track.artists.map(a => [a.id, a.name])), [['8', 'One'], ['6', 'Two']]);
+  assert.equal(single.artists[0].name, 'Fixture Artist');
+  for (const entity of [{ type: 'album', id: track.albumId }, ...track.artists.map(a => ({ type: 'artist', id: a.id }))]) {
+    assert.equal((await invoke(plugin, 'collections.get', { entity })).id, entity.id);
+  }
+});
+
 test('Linglan catalog preserves raw IDs, unknown totals and absent relationship identities without invention', async () => {
   const plugin = await load(catalogFixture((request, url) => {
     if (url.pathname.endsWith('/search')) return { results: { songs: { data: [{ ...song(7), id: 7 }] } } };
@@ -741,8 +784,9 @@ test('Linglan catalog preserves raw IDs, unknown totals and absent relationship 
   assert.equal(Object.hasOwn(page.items[0], 'album_id'), false);
   assert.equal(Object.hasOwn(page.items[0].singerList[0], 'id'), false);
   assert.equal(page.items[0].providerData.appleCatalog.attributes.name, 'Track 7');
+  assert.deepEqual(plain(await invoke(plugin, 'search', { query: 'fixture', kind: 'album', limit: 5 })),
+    { items: [], nextCursor: null });
   const before = plugin.calls.length;
-  await assert.rejects(invoke(plugin, 'search', { query: 'fixture', kind: 'album', limit: 5 }));
   const empty = await invoke(plugin, 'search', { query: ' ', kind: 'music', limit: 5 });
   assert.deepEqual(plain(empty), { items: [], nextCursor: null });
   assert.equal(plugin.calls.length, before);
@@ -757,9 +801,9 @@ test('Linglan collection paging rejects mismatched entity cursors and unsafe, em
     entity: { id: 'pl.other', type: 'sheet' }, cursor: first.nextCursor }), /cursor/i);
   assert.equal(plugin.calls.length, before);
   for (const reply of [
-    { data: [], next: '/v1/catalog/cn/playlists/pl.fixture/tracks?offset=1' },
-    { data: [song(1)], next: 'https://evil.test/v1/catalog/cn/playlists/pl.fixture/tracks?offset=1' },
-    { data: [song(1)], next: '/v1/catalog/cn/playlists/pl.fixture/tracks?offset=0' },
+    { data: [], next: '/v1/catalog/hk/playlists/pl.fixture/tracks?offset=1' },
+    { data: [song(1)], next: 'https://evil.test/v1/catalog/hk/playlists/pl.fixture/tracks?offset=1' },
+    { data: [song(1)], next: '/v1/catalog/hk/playlists/pl.fixture/tracks?offset=0' },
   ]) {
     const broken = await load(catalogFixture((httpRequest, url) => url.pathname.endsWith('/playlists/pl.fixture/tracks') ? reply : undefined));
     await assert.rejects(invoke(broken, 'collections.members', request));
@@ -768,7 +812,7 @@ test('Linglan collection paging rejects mismatched entity cursors and unsafe, em
   const repeated = await load(catalogFixture((httpRequest, url) => {
     if (url.pathname.endsWith('/playlists/pl.fixture/tracks')) {
       const offset = Number(url.searchParams.get('offset'));
-      return { data: [song(1)], next: '/v1/catalog/cn/playlists/pl.fixture/tracks?offset=' + (offset + 1) };
+      return { data: [song(1)], next: '/v1/catalog/hk/playlists/pl.fixture/tracks?offset=' + (offset + 1) };
     }
   }));
   const page = await invoke(repeated, 'collections.members', request);
@@ -783,7 +827,7 @@ for (const limit of [1, 10, 100]) test(`Linglan featured playlists retain every 
       const size = Math.max(0, Math.min(Number(url.searchParams.get('limit')), end - offset));
       return { results: { playlists: [{ chart: 'most-played',
         data: Array.from({ length: size }, (_, index) => collection('pl.' + (offset + index + 1))),
-        ...(offset + size < 12 ? { next: '/v1/catalog/cn/charts?types=playlists&offset=' + (offset + size) } : {}),
+        ...(offset + size < 12 ? { next: '/v1/catalog/hk/charts?types=playlists&offset=' + (offset + size) } : {}),
       }] } };
     }
   }));
@@ -800,8 +844,8 @@ test('Linglan featured playlists reject incompatible continuation offsets across
   const plugin = await load(catalogFixture((request, url) => {
     if (url.pathname.endsWith('/charts') && url.searchParams.get('types') === 'playlists') return {
       results: { playlists: [
-        { data: [collection('pl.a')], next: '/v1/catalog/cn/charts?types=playlists&offset=1' },
-        { data: [collection('pl.b'), collection('pl.c')], next: '/v1/catalog/cn/charts?types=playlists&offset=2' },
+        { data: [collection('pl.a')], next: '/v1/catalog/hk/charts?types=playlists&offset=1' },
+        { data: [collection('pl.b'), collection('pl.c')], next: '/v1/catalog/hk/charts?types=playlists&offset=2' },
       ] },
     };
   }));
@@ -815,7 +859,7 @@ for (const limit of [1, 100]) test(`Linglan featured playlists reject a repeated
       const offset = Number(url.searchParams.get('offset') || 0);
       offsets.push(offset);
       return { results: { playlists: [{ data: [collection('pl.a'), collection('pl.b')],
-        next: '/v1/catalog/cn/charts?types=playlists&offset=' + (offset + 2),
+        next: '/v1/catalog/hk/charts?types=playlists&offset=' + (offset + 2),
       }] } };
     }
   }));
@@ -938,7 +982,7 @@ test('Linglan malformed catalog, HTTP/auth errors and business failures remain s
     { __http: { status: 401, body: { message: card } } },
     { __http: { status: 403, body: { message: card } } },
     { __http: { status: 429, body: { message: card } } },
-    'Access Deny !!!', {}, { results: {} },
+    'Access Deny !!!', {}, { results: { songs: {} } },
   ]) {
     const plugin = await load(catalogFixture((request, url) => url.origin === 'https://amp-api.music.apple.com' ? failure : undefined));
     await assert.rejects(invoke(plugin, 'search', { query: 'fixture', kind: 'music', limit: 2 }), error => !error.message.includes(card));
@@ -1014,7 +1058,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     fs.writeFileSync(actual, source);
     const inspected = JSON.parse((await run(probe, [actual], { timeout: 20000 })).stdout.trim());
     assert.equal(inspected.providerId, 'cc.baka.am');
-    assert.equal(inspected.version, '1.0.5');
+    assert.equal(inspected.version, '1.0.6');
     assert.equal(inspected.lean, true);
     // Inspect the exact shipped file above. The diagnostic copy tests business
     // mapping in the native host through loopback HTTP and a plaintext session
@@ -1047,31 +1091,27 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
       return JSON.parse(fs.readFileSync(output, 'utf8'));
     }
     const first = await native('search', { query: 'native fixture', kind: 'music', limit: 1 });
-    assert.equal(first.items[0].title, sourceName === 'linglan' ? 'Track 1' : 'Ikun song 1');
-    if (sourceName === 'linglan') {
-      assert.deepEqual(captured.slice(0, 4).map(call => new URL(call.url).pathname), [
-        '/cn/browse', '/cn/new', '/assets/index~B8RKPfmaCI.js', '/v1/catalog/cn/search',
-      ]);
-    } else assert.equal(captured[0].url, ikunOrigin + '/app/search');
+    assert.equal(first.items[0].title, 'Track 1');
+    assert.deepEqual(captured.slice(0, 4).map(call => new URL(call.url).pathname), [
+      '/hk/browse', '/hk/new', '/assets/index~B8RKPfmaCI.js', '/v1/catalog/hk/search',
+    ]);
     const second = await native('search', { query: 'native fixture', kind: 'music', limit: 1, cursor: first.nextCursor });
-    assert.equal(second.items[0].id, sourceName === 'linglan' ? '2' : '102');
+    assert.equal(second.items[0].id, '2');
     const beforeMismatch = captured.length;
     await assert.rejects(native('search', { query: 'other query', kind: 'music', limit: 1, cursor: first.nextCursor }), /cursor/);
     assert.equal(captured.length, beforeMismatch);
+    for (const [kind, title] of [['lyric', 'Track 1'], ['album', 'Collection 9'], ['artist', 'Collection 8'], ['sheet', 'Collection pl.fixture']]) {
+      const page = await native('search', { query: 'native catalog kinds', kind, limit: 1 });
+      assert.equal(page.items[0].title, title);
+    }
+    const artist = { id: '8', type: 'artist' };
+    for (const entity of [{ id: '9', type: 'album' }, artist]) {
+      assert.equal((await native('collections.get', { entity })).title, 'Collection ' + entity.id);
+      assert.deepEqual((await native('collections.members', { entity, kind: 'music', limit: 100 })).items.map(item => item.id), ['1', '2']);
+    }
+    assert.deepEqual((await native('collections.members', { entity: artist, kind: 'album', limit: 100 })).items.map(item => item.id), ['9', '7']);
+    assert.ok(captured.every(call => ['https://music.apple.com', 'https://amp-api.music.apple.com'].includes(new URL(call.url).origin)));
     if (sourceName === 'ikun') {
-      for (const kind of ['lyric', 'album', 'artist']) {
-        const page = await native('search', { query: 'native source kinds', kind, limit: 1 });
-        assert.equal(page.items[0].title, kind === 'lyric' ? 'Ikun song 1' : 'Ikun ' + kind + ' 1');
-        assert.equal(captured.at(-1).url, ikunOrigin + '/app/search');
-      }
-      const album = { id: '9', type: 'album' };
-      const artist = { id: '8', type: 'artist', title: 'Source artist' };
-      assert.equal((await native('collections.get', { entity: album })).title, 'Ikun album detail');
-      assert.deepEqual(await native('collections.get', { entity: artist }), artist);
-      for (const entity of [album, artist]) {
-        assert.deepEqual((await native('collections.members', { entity, kind: 'music', limit: 100 })).items.map(item => item.id), ['101', '102']);
-      }
-      assert.deepEqual((await native('collections.members', { entity: artist, kind: 'album', limit: 100 })).items.map(item => item.id), ['9', '7']);
       const sourceLyrics = await native('lyrics.get', { entity: { id: '123' } });
       const expectedLyrics = {
         rawLrc: ttml, format: 'ttml', translation: 'source translation', romanization: 'source romanization',
@@ -1080,7 +1120,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
       for (const [key, value] of Object.entries(expectedLyrics)) assert.equal(sourceLyrics[key], value);
       assert.equal(sourceLyrics.parserBackend, 'rust');
       assert.equal(sourceLyrics.parsedLines[0].lrc, 'Fixture lyrics');
-      assert.ok(captured.every(call => new URL(call.url).origin === ikunOrigin), 'source-owned catalog and lyrics must not preflight Apple');
+      assert.equal(captured.at(-1).url, ikunOrigin + '/app/lyric');
     }
     const beforeEmptySuggestions = captured.length;
     assert.deepEqual(await native('discovery.searchSuggestions', { query: '  ', limit: 1 }), { items: [], nextCursor: null });
@@ -1091,7 +1131,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     assert.equal(suggestionFirst.total, 2);
     assert.ok(suggestionFirst.nextCursor);
     const suggestionCall = captured.at(-1);
-    assert.equal(new URL(suggestionCall.url).pathname, '/v1/catalog/cn/search/suggestions');
+    assert.equal(new URL(suggestionCall.url).pathname, '/v1/catalog/hk/search/suggestions');
     assert.equal(new URL(suggestionCall.url).searchParams.get('term'), 'native suggestions');
     const beforeSuggestionMismatch = captured.length;
     await assert.rejects(native('discovery.searchSuggestions', {
@@ -1115,7 +1155,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     const playlists = await native('discovery.playlists', { limit: 1 });
     assert.equal(playlists.items[0].id, 'pl.fixture');
     const charts = await native('discovery.charts', { limit: 1 });
-    assert.equal(charts.items[0].id, 'cn:most-played');
+    assert.equal(charts.items[0].id, 'hk:most-played');
     for (const entity of [playlists.items[0], charts.items[0]]) {
       const detail = await native('collections.get', { entity });
       assert.equal(detail.id, entity.id);

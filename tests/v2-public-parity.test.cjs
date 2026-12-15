@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const crypto = require("node:crypto");
-const ids = ["am", "wy", "qq", "kg", "kw", "mg", "bilibili"];
+const ids = ["wy", "qq", "kg", "kw", "mg", "bilibili"];
 
 function load(id, overrides = {}, injected = "") {
   let source = fs.readFileSync(path.join(__dirname, "../plugins", id + ".js"), "utf8");
@@ -13,7 +13,7 @@ function load(id, overrides = {}, injected = "") {
     .map((name) => `${name} = overrides.${name};`)
     .join("\n");
   source = source.replace(/return \{\s*search,/, `${assignments}\nreturn { search,`);
-  const context = { module: { exports: {} }, overrides };
+  const context = { module: { exports: {} }, URL, URLSearchParams, overrides };
   vm.runInNewContext(source, context);
   return context.module.exports;
 }
@@ -41,13 +41,39 @@ function sdk(
   };
 }
 
+test("Apple catalog dispatches kind and type and rejects cross-kind cursor replay before HTTP", async () => {
+  const plugin = load("am");
+  const paths = [];
+  const host = sdk(({ url }) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/browse")) return '<script src="/assets/index-test.js"></script>';
+    if (pathname.endsWith(".js")) return "eyJ0.eyJ0.fixture";
+    paths.push(pathname);
+    const data = ["1", "2"].map(id => ({ id, attributes: { name: "Track " + id } }));
+    if (pathname.endsWith("/view/top-songs")) return { data: data.slice(0, 1) };
+    return { data: [{ id: "123", attributes: { name: "Album" }, relationships: { tracks: { data } } }] };
+  });
+  const members = (field, kind, cursor) => plugin.handlers.collections.members(
+    { entity: { id: "123", [field]: kind }, kind: "music", limit: 1, cursor }, host,
+  );
+  for (const field of ["kind", "type"]) {
+    const first = await members(field, "album");
+    assert.equal(paths.at(-1), "/v1/catalog/hk/albums/123");
+    assert.ok(first.nextCursor);
+    const before = paths.length;
+    await assert.rejects(members(field, "artist", first.nextCursor), /does not match/);
+    assert.equal(paths.length, before);
+    const second = await members(field === "kind" ? "type" : "kind", "album", first.nextCursor);
+    assert.equal(second.items[0].id, "2");
+    assert.equal((await members(field, "artist")).items[0].id, "1");
+    assert.equal(paths.at(-1), "/v1/catalog/hk/artists/123/view/top-songs");
+  }
+});
+
 test("public V2 dispatches native kind and legacy type to their own album/artist/chart operations", async () => {
   for (const id of ids) {
     let calls = [];
-    const names =
-      id === "am"
-        ? ["getAlbumInfo", "getArtistWorks"]
-        : ["getAlbumInfo", "getArtistWorks", "getTopListDetail", "getMusicSheetInfo"];
+    const names = ["getAlbumInfo", "getArtistWorks", "getTopListDetail", "getMusicSheetInfo"];
     const overrides = Object.fromEntries(
       names.map((name) => [
         name,
@@ -63,12 +89,8 @@ test("public V2 dispatches native kind and legacy type to their own album/artist
       for (const [kind, operation] of [
         ["artist", "getArtistWorks"],
         ["album", "getAlbumInfo"],
-        ...(id === "am"
-          ? []
-          : [
-              ["chart", "getTopListDetail"],
-              ["playlist", "getMusicSheetInfo"],
-            ]),
+        ["chart", "getTopListDetail"],
+        ["playlist", "getMusicSheetInfo"],
       ]) {
         calls = [];
         const entity = { id: "same-id", [field]: kind };

@@ -369,7 +369,7 @@ for (const version of [1, 2]) for (const platform of Object.keys(platforms)) {
       quality, _cacheTTL: 73, ekey: 'fixture-only-encryption-key', adamId: '123', codec: 'alac', audioGroup: 'lossless', keyEndpoint: '/music/key' }));
     const versions = version === 1
       ? { am: '0.1.3', wy: '1.2.3', qq: '1.3.8', kg: '1.4.3', kw: '1.3.2' }
-      : { am: '1.0.5', wy: '1.1.0', qq: '1.1.4', kg: '1.1.1', kw: '1.1.6' };
+      : { am: '1.0.6', wy: '1.1.0', qq: '1.1.4', kg: '1.1.1', kw: '1.1.6' };
     assert.equal((f.plugin.manifest || f.plugin).version, versions[platform]);
     const result = await f.resolve(itemFor(platform), quality);
     assert.equal(f.calls.length, 1);
@@ -428,18 +428,17 @@ test('QQ V2 Dolby metadata requires an authoritative positive finite size', () =
   }
 });
 
-for (const version of [1, 2]) test(`Apple V${version}: catalog and native key APIs use their versioned transport`, async () => {
-  const f = await mediaProvider(version, 'am', async call => /\/(?:music|app)\/search$/.test(call.url)
+for (const version of [1, 2]) test(`Apple V${version}: native key API uses its versioned transport`, async () => {
+  const f = await mediaProvider(version, 'am', async call => /\/music\/search$/.test(call.url)
     ? { code: 200, hasNext: false, data: [{ id: 123, name: 'Fixture Apple catalog song' }] }
     : { code: 200, data: { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' } });
   if (version === 1) {
     assert.equal((await f.plugin.search('fixture')).data[0].title, 'Fixture Apple catalog song');
     await f.plugin.getAppleMusicKey({ uri: 'skd://itunes.apple.com/P000000000/s1/e1' });
   } else {
-    assert.equal((await f.plugin.handlers.search({ query: 'fixture', kind: 'music', limit: 20 }, f.sdk)).items[0].title, 'Fixture Apple catalog song');
     await f.plugin.handlers.media.license({ payload: { uri: 'skd://itunes.apple.com/P000000000/s1/e1' } }, f.sdk);
   }
-  assert.deepEqual(f.calls.map(call => call.url), version === 2 ? ['session:/app/search','session:/app/key'] : ['https://c.wwwweb.top/music/search', 'https://c.wwwweb.top/music/key']);
+  assert.deepEqual(f.calls.map(call => call.url), version === 2 ? ['session:/app/key'] : ['https://c.wwwweb.top/music/search', 'https://c.wwwweb.top/music/key']);
   for (const call of f.calls) {
     if (version === 1) {
       assert.equal(call.config.headers['X-API-Key'], key);
@@ -448,7 +447,7 @@ for (const version of [1, 2]) test(`Apple V${version}: catalog and native key AP
     assert.equal(call.body.source, 'am');
     assert.equal(Object.hasOwn(call.body, 'authst'), version === 2);
   }
-  assert.equal(f.calls[1].body.musicId, '0');
+  assert.equal(f.calls.at(-1).body.musicId, '0');
 });
 
 for (const version of [1, 2]) for (const keyEndpoint of ['/app/key', 'https://c.wwwweb.top/app/key']) for (const quality of ['flac', 'dolby']) {
