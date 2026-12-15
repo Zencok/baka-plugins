@@ -1,0 +1,1 @@
+Public AM V2 only. Cover genre charts, accurate artist and playlist counts, artist provider label and runtime storefront.

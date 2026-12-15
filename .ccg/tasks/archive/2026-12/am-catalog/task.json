@@ -1,0 +1,12 @@
+{
+  "id": "am-catalog",
+  "title": "Apple storefront and catalog metadata",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "branch": "main",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "None",
+  "createdAt": "2026-12-15T21:30:15.092590"
+}

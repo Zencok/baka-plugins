@@ -9,7 +9,10 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.6",
+  version: "1.0.7",
+  userVariables: [
+    { key: "storefront", name: "曲库地区", hint: "填写两位地区代码，如 hk、cn、jp、us。留空使用订阅默认地区。" },
+  ],
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   description: "Apple Music 音源",
@@ -133,12 +136,16 @@ function dailyResult(result, request) {
 
 // Apple public HTTP and HLS selection stay in the template; native owns playback.
 // Business protocol adapted from 聆澜 Apple Music 0.2.0 (MIT), author 聆澜.
-function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) {
+function appleRegion(sdk) {
+  const value = String(sdk?.settings?.storefront || '').trim().toLowerCase();
+  if (value && !/^[a-z]{2}$/.test(value)) throw new Error('曲库地区请填写两位英文字母');
+  return value || (typeof AM_STOREFRONT === 'string' && /^[a-z]{2}$/i.test(AM_STOREFRONT)
+    ? AM_STOREFRONT.toLowerCase() : 'hk');
+}
+function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks, storefront = appleRegion()) {
   const qualities = manifest.supportedQualities.slice();
   const appleOrigin = 'https://music.apple.com';
   const catalogOrigin = 'https://amp-api.music.apple.com';
-  const storefront = typeof AM_STOREFRONT === 'string' && /^[a-z]{2}$/i.test(AM_STOREFRONT)
-    ? AM_STOREFRONT.toLowerCase() : 'hk';
   const catalogBase = '/v1/catalog/' + storefront + '/';
   const genres = { '14': '流行乐', '21': '摇滚', '18': '嘻哈', '7': '电子乐', '11': '爵士乐', '5': '古典乐' };
   const themes = { pop: '流行乐', chill: '放松', focus: '专注', workout: '健身', sleep: '睡眠', jazz: '爵士乐', classical: '古典乐' };
@@ -264,7 +271,7 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     const url = catalogUrl(path);
     for (const name of Object.keys(query)) url.searchParams.set(name, String(query[name]));
     // Request relationships with the page, avoiding a metadata request per track.
-    if (!url.pathname.endsWith('/search/suggestions')) {
+    if (!query['fields[songs]'] && !url.pathname.endsWith('/search/suggestions')) {
       url.searchParams.set('include[songs]', 'artists,albums');
       url.searchParams.set('include[albums]', 'artists');
     }
@@ -340,16 +347,64 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
       providerData: { appleCatalog: savedMetadata(row) },
     };
   }
+  function collectionCount(row, type) {
+    const a = row.attributes || {};
+    const list = type === 'artist' ? row.views?.['top-songs'] : relationship(row, 'tracks');
+    return count(a.trackCount) ?? count(a.songCount) ?? count(list?.meta?.total) ??
+      (list && !list.next && Array.isArray(list.data) && list.data.length ? list.data.length : undefined);
+  }
+  async function artistViewCount(row, sdk) {
+    let view = row.views?.['top-songs'];
+    if (!Array.isArray(view?.data)) return;
+    const path = catalogBase + 'artists/' + resourceId(row.id, true) + '/view/top-songs';
+    let total = view.data.length;
+    let offset = 0;
+    let remaining = 9;
+    while (view.next) {
+      const url = catalogUrl(view.next);
+      const next = count(url.searchParams.get('offset'));
+      // Unavailable tracks can make a page shorter than its offset advance.
+      if (url.pathname !== path || !(next > offset) || remaining-- <= 0) return;
+      offset = next;
+      view = await catalogGet(sdk, path, { offset, limit: 100, 'fields[songs]': 'name', 'omit[resource]': 'autos' });
+      total += dataRows(view).length;
+    }
+    return total;
+  }
+  async function enrichCounts(rows, type, sdk) {
+    const missing = rows.filter(row => collectionCount(row, type) == null);
+    if (!missing.length) return;
+    const artists = type === 'artist';
+    const ids = missing.map(row => resourceId(row.id, artists));
+    try {
+      const batch = await catalogGet(sdk, catalogBase + (artists ? 'artists' : 'playlists'), {
+        ids: ids.join(','),
+        ...(artists ? { views: 'top-songs', 'limit[artists:top-songs]': 100,
+          'fields[songs]': 'name', 'omit[resource]': 'autos' } : { extend: 'trackCount' }),
+      });
+      const byId = new Map(dataRows(batch).map(row => [String(row.id), row]));
+      await Promise.all(missing.map(async row => {
+        const found = byId.get(String(row.id));
+        if (!found) return;
+        try {
+          const total = collectionCount(found, type) ??
+            (artists ? await artistViewCount(found, sdk) : undefined);
+          if (total != null) row.attributes.trackCount = total;
+        } catch (_) { /* Never publish a partial count. */ }
+      }));
+    } catch (_) { /* Optional metadata must not discard search results. */ }
+  }
   function collection(row, type) {
     const a = attributes(row);
     if (!text(a.name)) throw failure('Apple Music collection title is missing');
-    const total = count(a.trackCount);
+    const total = collectionCount(row, type);
     return {
       ...(type === 'album' ? { artists: credits(row) } : {}),
-      id: row.id, type, title: a.name, name: a.name, artist: text(a.artistName || a.curatorName),
+      id: row.id, type, title: a.name, name: a.name,
+      ...(type === 'artist' ? {} : { artist: text(a.artistName || a.curatorName) }),
       artwork: artwork(a.artwork), ...(type === 'artist' ? { avatar: artwork(a.artwork) } : {}),
       description: text(object(a.description) ? a.description.standard || a.description.short : a.description),
-      ...(total == null ? {} : { worksNum: total }),
+      ...(total == null ? {} : type === 'artist' ? { songCount: total } : { worksNum: total }),
       ...(a.curatorName ? { author: a.curatorName } : {}),
       providerData: { appleCatalog: savedMetadata(row) },
     };
@@ -550,12 +605,16 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
     const query = text(request.query).trim();
     if (!query) return { items: [], nextCursor: null };
     const types = { music: 'songs', lyric: 'songs', artist: 'artists', album: 'albums', sheet: 'playlists' }[kind];
-    const limit = Math.min(25, pageLimit(request));
+    // Apple supplies no song total for artists. Bound the number of views
+    // traversed together and return the native continuation for later rows.
+    const limit = Math.min(kind === 'artist' ? 4 : 25, pageLimit(request));
     const offset = pageState(request.cursor).offset;
-    const root = await catalogGet(sdk, catalogBase + 'search', { term: query, types, limit, offset });
+    const root = await catalogGet(sdk, catalogBase + 'search', { term: query, types, limit, offset,
+      ...(kind === 'sheet' ? { 'extend[playlists]': 'trackCount' } : {}) });
     if (!object(root.results)) throw failure('Apple Music search response is invalid');
     const group = root.results[types];
     if (group == null) return { items: [], nextCursor: null };
+    if (kind === 'artist' || kind === 'sheet') await enrichCounts(dataRows(group), kind, sdk);
     const mapper = types === 'songs' ? song : row => collection(row, kind);
     return offsetPage(group, request, sdk, mapper, limit, count(group.meta && group.meta.total), false);
   }
@@ -636,12 +695,27 @@ function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks) 
       return page;
     },
     charts: async (request, sdk) => {
-      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', limit: 50 });
+      const root = await catalogGet(sdk, catalogBase + 'charts', { types: 'songs', limit: 1 });
       const groups = chartGroups(root, 'songs');
       const data = groups.map(group => chartEntity(group));
       const top = groups.find(group => group.chart === 'most-played');
-      if (top) for (const genre of Object.keys(genres)) {
-        data.push(chartEntity({ chart: top.chart, data: [] }, genre));
+      if (top) {
+        const categories = Object.keys(genres);
+        const start = pageState(request.cursor).offset;
+        const end = start + pageLimit(request);
+        const charts = await Promise.all(categories.map(async (genre, index) => {
+          let group = top;
+          if (groups.length + index >= start && groups.length + index < end) {
+            try {
+              const result = await catalogGet(sdk, catalogBase + 'charts',
+                { types: 'songs', chart: top.chart, genre, limit: 1 });
+              const match = chartGroups(result, 'songs').find(item => item.chart === top.chart);
+              if (match?.data?.[0]?.attributes?.artwork) group = match;
+            } catch (_) { /* Keep the main chart artwork when a genre is unavailable. */ }
+          }
+          return chartEntity(group, genre);
+        }));
+        data.push(...charts);
       }
       return pageResult({ data, isEnd: true }, request);
     },
@@ -828,7 +902,7 @@ function bindPageHandlers() {
       const context = {
         provider: manifest.id,
         version: manifest.version,
-        storefront: typeof AM_STOREFRONT === "string" ? AM_STOREFRONT : "hk",
+        storefront: appleRegion(sdk),
         source: manifest.srcUrl,
         capability,
         entity: entity
@@ -886,5 +960,25 @@ const appleSourceCallbacks = typeof createAppleMusicSourceCallbacks === "functio
       lyrics: handlers.lyrics.get,
     };
 configureAppleMusicDirectProvider(manifest, handlers, appleSourceCallbacks);
+// Each region owns its catalog paths and token, including concurrent requests.
+let alternate;
+const defaults = { ...handlers, media: { ...handlers.media }, lyrics: { ...handlers.lyrics } };
+function regionalHandlers(sdk) {
+  const region = appleRegion(sdk);
+  if (region === appleRegion()) return defaults;
+  if (alternate?.region !== region) {
+    const scoped = { media: { ...defaults.media }, lyrics: { ...defaults.lyrics } };
+    configureAppleMusicDirectProvider(manifest, scoped, appleSourceCallbacks, region);
+    alternate = { region, scoped };
+  }
+  return alternate.scoped;
+}
+handlers.search = (request, sdk) => regionalHandlers(sdk).search(request, sdk);
+for (const group of ['collections', 'discovery', 'lyrics']) {
+  handlers[group] = {};
+  for (const key of Object.keys(defaults[group])) {
+    handlers[group][key] = (request, sdk) => regionalHandlers(sdk)[group][key](request, sdk);
+  }
+}
 bindPageHandlers();
 module.exports = { manifest, handlers };

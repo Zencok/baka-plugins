@@ -63,7 +63,7 @@ try:
         for field in ["name", "author", "version"]:
             assert manifest[field] == entry[field], f"Subscription {field} mismatch"
         assert manifest["version"] == {
-            "am": "1.0.6", "wy": "1.1.0", "qq": "1.1.4", "qq-k": "1.0.3",
+            "am": "1.0.7", "wy": "1.1.0", "qq": "1.1.4", "qq-k": "1.0.3",
             "kg": "1.1.1", "kw": "1.1.6", "mg": "1.0.7", "bilibili": "1.0.5", "soda": "1.1.1",
         }[manifest["id"].rsplit(".", 1)[-1]]
         packages.append({"id": manifest["id"], "source": source, "enabled": True, "variables": {}})
