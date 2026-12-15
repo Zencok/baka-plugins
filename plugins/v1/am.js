@@ -1,7 +1,7 @@
 // {{REQUEST_HANDLER}}
 
 // Generic Apple Music adapter. Provider HTTP functions are injected at distribution.
-// HLS parsing, Temari and audio decoding belong to Rust.
+// HLS parsing, AES-128-CBC and audio decoding belong to Rust.
 const axios_1 = require("axios");
 const AM_PAGE_SIZE = 20;
 const AM_QUALITIES = ["320k", "flac", "hires", "dolby"];
@@ -97,7 +97,7 @@ function amKeyEndpoint(value) {
 
 module.exports = {
     platform: "Apple Music",
-    version: "0.1.2",
+    version: "0.1.3",
     author: "BakaMusic",
     srcUrl: UPDATE_URL,
     description: "Apple Music 音源",
@@ -166,9 +166,11 @@ module.exports = {
         const musicId = request.uri === AM_PUBLIC_KEY ? "0" : amId({ id: request.adamId });
         const root = await amPost(amKeyEndpoint(request.keyEndpoint), { source: "am", musicId, uri: request.uri });
         const data = root.data;
-        if (!data || typeof data !== "object" || !amText(data.ctx) || !amText(data.state)) {
-            throw new Error("Apple Music：解密模板无效");
+        if (!data || typeof data.arch !== 'string' || data.arch.trim().toLowerCase() !== 'aes128cbc' ||
+            typeof data.key !== 'string' || !data.key.trim() ||
+            typeof data.iv !== 'string' || !data.iv.trim()) {
+            throw new Error("Apple Music 密钥无效");
         }
-        return data;
+        return { arch: 'aes128cbc', key: data.key, iv: data.iv };
     },
 };

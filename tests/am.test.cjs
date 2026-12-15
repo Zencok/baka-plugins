@@ -41,7 +41,7 @@ test('am is available only in ikun subscriptions and generates valid code', asyn
             assert.equal(url.pathname, '/v1/plugins/am.js');
             assert.equal(url.searchParams.get('source'), 'ikun');
             assert.equal(url.searchParams.get('key'), 'fixture-key');
-            assert.equal(plugin.version, '0.1.2');
+            assert.equal(plugin.version, '0.1.3');
         }
     }
     const response = await handler({ httpMethod: 'GET', path: '/plugins/am.js',
@@ -130,20 +130,27 @@ test('key callback handles public samples and validates endpoint before sending 
     const calls = [];
     const plugin = await load(async (url, body) => {
         calls.push({ url, body: plain(body) });
-        return { data: { code: 200, data: { ctx: 'context', state: 'state', rdx: '12' } } };
+        return { data: { code: 200, data: { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' } } };
     });
     const publicUri = 'skd://itunes.apple.com/P000000000/s1/e1';
     await plugin.getAppleMusicKey({ adamId: 42, uri: publicUri });
     assert.equal(calls[0].body.musicId, '0');
     const uri = 'skd://itunes.apple.com/P123/s1/e1';
     const key = await plugin.getAppleMusicKey({ adamId: 42, uri });
-    assert.equal(key.ctx, 'context');
+    assert.deepEqual(plain(key), { arch: 'aes128cbc', key: 'AAECAwQFBgcICQoLDA0ODw==', iv: 'Dw4NDAsKCQgHBgUEAwIBAA==' });
     assert.equal(calls[1].body.musicId, '42');
     for (const keyEndpoint of ['https://evil.example/music/key', '//evil.example/key', '/music/../key', '/music/key?token=x']) {
         await assert.rejects(plugin.getAppleMusicKey({ adamId: 42, uri, keyEndpoint }), /地址/);
     }
     await assert.rejects(plugin.getAppleMusicKey({ adamId: 42, uri: 'https://evil.example/key' }), /标识/);
     assert.equal(calls.length, 2);
+});
+
+test('V1 key callback rejects obsolete and malformed responses', async () => {
+    for (const data of [{ ctx: 'context', state: 'state' }, { arch: 'aes128cbc', key: 'a', iv: ' ' }]) {
+        const plugin = await load(async () => ({ data: { code: 200, data } }));
+        await assert.rejects(plugin.getAppleMusicKey({ adamId: 42, uri: 'skd://itunes.apple.com/P123/s1/e1' }), /密钥无效/);
+    }
 });
 
 test('authentication errors never return upstream secrets and missing keys make no request', async () => {
@@ -162,7 +169,7 @@ test('malformed replies fail clearly and albums never silently truncate', async 
     const invalid = await load(async () => ({ data: 'not json' }));
     await assert.rejects(invalid.search('x'), /请求失败/);
     const noKey = await load(async () => ({ data: { code: 200, data: {} } }));
-    await assert.rejects(noKey.getAppleMusicKey({ adamId: 42, uri: 'skd://itunes.apple.com/P123/s1/e1' }), /模板无效/);
+    await assert.rejects(noKey.getAppleMusicKey({ adamId: 42, uri: 'skd://itunes.apple.com/P123/s1/e1' }), /密钥无效/);
     const endless = await load(async () => ({ data: { code: 200, hasNext: true, data: [] } }));
     await assert.rejects(endless.getAlbumInfo({ id: 42 }), /完整读取/);
 });

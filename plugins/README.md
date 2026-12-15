@@ -89,7 +89,7 @@ Only ikun NetEase (`wy` -> `wyy`) swaps these tiers: client `atmos` maps to upst
 quality identifiers back to client vocabulary. All other platforms, including
 QQ and Kuwo, pass quality identifiers through unchanged.
 Preserve nonempty `ekey` only for QQ and Kuwo; ignore it for NetEase, Kugou and
-Apple Music. Apple catalog, lyrics and key-template `/music/*` requests retain
+Apple Music. Apple catalog, lyrics and key `/music/*` requests retain
 their existing `X-API-Key` authorization; media retains the native `apple-hls`
 descriptor. Other sources and free-plugin URL rules are unchanged.
 

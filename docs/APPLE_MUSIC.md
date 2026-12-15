@@ -114,7 +114,7 @@ quality 是产品档位；`flac`/`hires` 不代表容器里的编码为 FLAC，�
 
 ```js
 handlers.media.license({ payload: { adamId: "123456", uri: "skd://itunes.apple.com/..." } }, sdk)
-// V2 返回 { arch: "aes128cbc", key, iv }，不含外层 code/data。
+// V1 getAppleMusicKey(payload) 与 V2 均返回 { arch: "aes128cbc", key, iv }，不含外层 code/data。
 ```
 
 公开分片 URI `skd://itunes.apple.com/P000000000/s1/e1` 使用 musicId=0，其他使用 adamId。

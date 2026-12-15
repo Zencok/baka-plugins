@@ -48,7 +48,7 @@ Evidence: archived November2026 public KG comment task; private upstream bodies 
   provider capability does not imply the current client has a suggestions UI.
 - Native Apple accepts final byte-range VOD SAMPLE-AES media playlists, not
   master HLS. Resolve the reference's codec-based variant in the plugin; native
-  owns ranges, MP4, Temari and audio decoding. MAP is optional when native can
+  owns ranges, MP4, AES-128-CBC and audio decoding. MAP is optional when native can
   infer a compatible init prefix from the first media range.
 - Public catalog resources require Apple `attributes`/`relationships` mapping;
   preserve `pl.*` playlist IDs, never fabricate artist or album IDs from names,
@@ -57,7 +57,7 @@ Evidence: archived November2026 public KG comment task; private upstream bodies 
   HTTPS redirects in the unauthenticated webpage/bootstrap path. Asset names can
   contain `~`. Keep card and catalog Bearer requests at zero automatic redirects.
 - Real QuickJS fixture execution and generated-artifact loading prove runtime
-  transport compatibility, not remote account authorization, real Temari decryption
+  transport compatibility, not remote account authorization, real AES-128-CBC decryption
   or device playback. Current playback/download license calls wrap data as `{payload}`;
   prefer client source over stale developer source-map warnings.
 
@@ -82,7 +82,7 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 
 ## Ikun Kunyin media protocol
 
-- V1 and maintained V2 media requests use `POST /app/getUrl` with ordered JSON fields `platform`, `musicId`, `quality`, `authst`. The API card belongs in the body, not the media `X-API-Key` header. Apple catalog/lyrics/key-template `/music/*` calls retain their separate header authentication.
+- V1 and maintained V2 media requests use `POST /app/getUrl` with ordered JSON fields `platform`, `musicId`, `quality`, `authst`. The API card belongs in the body, not the media `X-API-Key` header. Apple catalog/lyrics/key `/music/*` calls retain their separate header authentication.
 - Match the November 29, 2026 HAR headers: `Content-Type: application/json`, `Accept-Encoding: gzip`, `User-Agent: okhttp/5.5.1`. Set Axios `Accept` to `undefined` to suppress its default without emitting a header through the native V2 JSON bridge. Leave `Host` and `Content-Length` to the transport.
 - Only `wy`/`wyy` swaps client `atmos` with upstream `atmos_plus`, and vice versa; reverse the returned quality as well. QQ/Kuwo and all other platforms keep the same names. WY metadata `je`/`jyeffect` is client `atmos`; `sk`/`sks.it=c51`/`sky` is client `atmos_plus`.
 - Send QQ `songmid`, Kuwo's ID without `MUSIC_`, and Kugou's original lowercase hash, not its quality-specific hash. Preserve the original KG item before host-facing quality selection; other sources keep their existing quality-hash behavior.
