@@ -17,6 +17,15 @@ use the default; invalid explicit values fail rather than selecting another
 account. Keep credentials out of update URLs and logs. Retain the native signing
 and byte SDK for request and playback-key handling.
 
+## NetEase recognition
+
+Call `recognition.identify({payload})` with `{audioFP, duration: 3}`.
+Supply a standard Base64 shazam_v2 fingerprint (up to 8192 characters)
+generated from three seconds of mono 8000 Hz audio. The caller provides
+the fingerprint. Raw PCM is unsupported by this handler. Results use
+`{candidates: [entity]}` in service order. An empty array indicates no match.
+Preserve distinct track IDs even when titles coincide.
+
 ## Kugou recognition
 
 Kugou declares `recognition.identify({payload})`. The payload is
