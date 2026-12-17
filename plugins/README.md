@@ -26,6 +26,18 @@ the fingerprint. Raw PCM is unsupported by this handler. Results use
 `{candidates: [entity]}` in service order. An empty array indicates no match.
 Preserve distinct track IDs even when titles coincide.
 
+## QQ Music recognition
+
+Call `recognition.identify({payload})` with
+`{audioBase64, format:"s16le", sampleRate:8000, channels:1}`.
+Supply exactly six seconds of raw mono signed 16-bit little-endian PCM
+(96000 bytes), without a WAV header, as standard Base64.
+The handler returns `{candidates:[entity]}`, preserving numeric track IDs and
+`songmid`. It accepts both modern metadata and Base64-encoded legacy metadata.
+An empty array indicates a completed query with no match. Short or unfinished
+requests, access denial and service failures remain errors.
+Fetch `entities.get` to complete metadata before playback.
+
 ## Kuwo recognition
 
 Call `recognition.identify({payload})` with

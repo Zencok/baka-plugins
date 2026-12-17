@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.4",
+  version: "1.1.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -50,6 +50,7 @@ const manifest = {
     "comments.list",
     "links.resolve",
     "links.share",
+    "recognition.identify",
   ],
   userVariables: [
     {
@@ -649,6 +650,8 @@ function createOperations(sdk) {
   // ct 24 = web 端，同一接口会把 hires 抹成 0（size_flac 等不受影响）。
   // 因此所有需要逐曲音质的接口（专辑、歌手歌曲、歌单、排行榜）都必须用 ct 19。
   const TRACK_QUALITY_COMM = { ct: 19, cv: 1859 };
+
+  async function identify() { throw Object.assign(new Error("Recognition unavailable in this revision"), {code:"not_supported"}); }
 
   function formatMusicItem(_) {
     var _a, _b, _c;
@@ -2118,6 +2121,7 @@ function createOperations(sdk) {
   }
   return {
     search,
+    identify,
     entity: (entity) => entityKind(entity) === "artist" ? entity : getMusicInfo(entity),
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
@@ -2165,6 +2169,7 @@ function createOperations(sdk) {
 }
 
 const handlers = {
+  recognition: {identify: async ({payload},sdk) => operations(sdk).identify(payload)},
   search: async (request, sdk) =>
     pageResult(
       await operations(sdk).search(request.query, pageNumber(request.cursor), request.kind),

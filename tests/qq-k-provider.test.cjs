@@ -41,7 +41,7 @@ async function fixture({ cloud = () => ({ code: 200, data: [] }), official = () 
     search: request => module.exports.handlers.search({ query: 'test', kind: 'music', limit: 20, ...request }, sdk) };
 }
 
-test('QQ-K generated package retains the complete QQ provider contract and stays idle on import', async () => {
+test('QQ-K generated package retains the shared QQ catalog contract and stays idle on import', async () => {
   const f = await fixture();
   const manifest = f.plugin.manifest;
   assert.equal(manifest.id, 'cc.baka.qq-k');
@@ -52,13 +52,19 @@ test('QQ-K generated package retains the complete QQ provider contract and stays
   assert.deepEqual(f.opened, []);
   const original = { module: { exports: {} } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8'), original);
-  assert.deepEqual(plain(manifest.capabilities), plain(original.module.exports.manifest.capabilities));
+  assert.deepEqual(plain(manifest.capabilities), plain(original.module.exports.manifest.capabilities.filter(name => name !== 'recognition.identify')));
   assert.deepEqual(plain(manifest.supportedSearchType), ['music', 'album', 'sheet', 'artist', 'lyric']);
   assert.equal(f.source.includes('"cc.baka.qq"'), false);
   // The shared implementation outside independently maintained search routes is retained.
   const originalTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq.js'), 'utf8').replace(/\r\n/g, '\n');
   const cloudTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq-k.js'), 'utf8').replace(/\r\n/g, '\n');
-  const stripMusicSearch = source => source.replace(
+  // Main-provider recognition is intentionally outside the QQ-K catalog scope.
+  const stripRecognition = source => source
+    .replace('    "recognition.identify",\n', '')
+    .replace('    identify,\n', '')
+    .replace(/  recognition: \{identify: async \([\s\S]*?\n/, '')
+    .replace(/  async function identify\(payload\) \{[\s\S]*?(?=  function formatMusicItem)/, '');
+  const stripMusicSearch = source => stripRecognition(source).replace(
     /  (?:function legacySearchText\(|async function searchMusicDesktop\()[\s\S]*?(?=\n  async function searchAlbum)/,
     '  // Source-specific music search implementation.\n',
   ).replace(/  async function searchAlbum\([\s\S]*?(?=\n  async function searchArtist)/,
