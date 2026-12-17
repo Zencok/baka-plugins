@@ -98,7 +98,7 @@ test('public manifest loads raw and retains independent video/catalog capabiliti
   const plugin = load();
   assert.equal(plugin.manifest.id, 'cc.baka.soda');
   assert.equal(plugin.manifest.sourceId, 'soda.v1');
-  assert.equal(plugin.manifest.version, '1.1.1');
+  assert.equal(plugin.manifest.version, '1.1.2');
   assert.equal(plugin.manifest.author, 'BakaMusic');
   assert.equal(plugin.manifest.srcUrl, '');
   assert.equal(load({ UPDATE_URL: 'https://plugins.example/soda.js' }).manifest.srcUrl, 'https://plugins.example/soda.js');

@@ -8,7 +8,7 @@ const manifest = {
   sourceId: "soda.v1",
   id: "cc.baka.soda",
   name: "汽水音乐",
-  version: "1.1.1",
+  version: "1.1.2",
   author: "BakaMusic",
   appVersion: ">0.1.0-alpha.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
@@ -148,7 +148,7 @@ function createProvider(sdk, request) {
   const QISHUI_PC_API_BASE = "https://api.qishui.com/luna/pc";
   const QISHUI_XHEADERS_DEFAULT_DOMAIN = "mc.vsaa.cn";
   const BUILTIN_XHEADERS_KEY = "xh_PS_9tWLq-a1rJ9d63MvONdFf-hJtFjEE";
-  const BUILTIN_PC_SESSIONID = "0569001da3d17a08c2200d7430dcb9dd";
+  const BUILTIN_PC_SESSIONID = "1624c566082cd842ee869e13e9439ffb";
   const QISHUI_XHEADERS_ANDROID_INSTANCE = "soda-8478-android";
   const QISHUI_XHEADERS_PC_INSTANCE = "soda-386088-pc";
   const QISHUI_XHEADERS_SIGN_ATTEMPTS = 6;
