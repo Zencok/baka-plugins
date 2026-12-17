@@ -132,3 +132,9 @@ and source protocols in local private build inputs; distribute validated protect
 artifacts while preserving the V2 marker, synchronous exports and standard SDK.
 Public tests cover transport-independent contracts. Keep protocol fixtures private.
 Do not confuse missing plaintext with resistance to runtime observation.
+
+Release history checks include standalone headers/constants in old white-box
+fixtures, commit messages and advertised PR references, not just current files
+or complete endpoint strings. Record explicit legacy exceptions without copying
+their values into reports. After history rewriting, obtain push leases from the
+actual remote, not rewritten tracking refs; verify a fresh remote clone afterward.

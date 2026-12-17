@@ -1,0 +1,12 @@
+{
+  "id": "push-protected-recognition",
+  "title": "复核识曲发布历史并推送插件仓库",
+  "status": "completed",
+  "complexity": "L+",
+  "risk": "high",
+  "domain": "infrastructure",
+  "currentPhase": "completed",
+  "nextAction": "已推送净化历史并独立下载验证，归档审计记录",
+  "createdAt": "2026-12-17T15:07:52Z",
+  "branch": "main"
+}
