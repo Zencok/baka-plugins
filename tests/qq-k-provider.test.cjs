@@ -60,10 +60,12 @@ test('QQ-K generated package retains the shared QQ catalog contract and stays id
   const cloudTemplate = fs.readFileSync(path.join(__dirname, '../plugins/qq-k.js'), 'utf8').replace(/\r\n/g, '\n');
   // Main-provider recognition is intentionally outside the QQ-K catalog scope.
   const stripRecognition = source => source
+    .replace('// @baka-provider 2\n"use strict";\n', '// @baka-provider 2\n')
+    .replace(/\n\/\*! MIT License[\s\S]*?(?=\n\n"use strict";)/, '')
     .replace('    "recognition.identify",\n', '')
     .replace('    identify,\n', '')
     .replace(/  recognition: \{identify: async \([\s\S]*?\n/, '')
-    .replace(/  async function identify\(payload\) \{[\s\S]*?(?=  function formatMusicItem)/, '');
+    .replace(/  (?:async function identify\(payload\) \{|const identify =)[\s\S]*?(?=  function formatMusicItem)/, '');
   const stripMusicSearch = source => stripRecognition(source).replace(
     /  (?:function legacySearchText\(|async function searchMusicDesktop\()[\s\S]*?(?=\n  async function searchAlbum)/,
     '  // Source-specific music search implementation.\n',

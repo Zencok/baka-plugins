@@ -1,8 +1,8 @@
 # Public QuickJS V2 providers
 
 These eight templates implement the public V2 catalog, collection, discovery,
-media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.4`,
-Kugou `1.1.0`, NetEase `1.0.7`, QQ `1.0.7`, Apple Music `1.0.8`,
+media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.8`,
+Kugou `1.1.4`, NetEase `1.1.3`, QQ `1.1.6`, Apple Music `1.0.8`,
 Migu `1.0.7`, Bilibili `1.0.5` and Soda `1.0.9`. Stable package IDs are:
 `cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`, `cc.baka.kg`, `cc.baka.kw`,
 `cc.baka.mg`, `cc.baka.bilibili` and `cc.baka.soda`. Their source protocol
@@ -19,8 +19,8 @@ and byte SDK for request and playback-key handling.
 
 ## NetEase recognition
 
-Call `recognition.identify({payload})` with `{audioFP, duration: 3, chain?}`.
-Supply a standard Base64 shazam_v2 fingerprint (up to 8192 characters)
+Call `recognition.identify({payload})` with `{audioFP, duration: 3}`.
+Supply a compatible standard Base64 audio fingerprint (up to 8192 characters)
 generated from three seconds of mono 8000 Hz audio. The caller provides
 the fingerprint. Raw PCM is unsupported by this handler. Results use
 `{candidates: [entity]}` in service order. An empty array indicates no match.
@@ -55,11 +55,10 @@ service failures throw separate errors.
 Kugou declares `recognition.identify({payload})`. The payload is
 `{audioBase64, format:"s16le", sampleRate:8000, channels:1}`: base64 of raw mono
 signed 16-bit little-endian PCM, without a WAV header, bounded to 16 MiB.
-Requests use current App parameters with an anonymous per-request device marker.
 The result is `{candidates:[entity]}`. Candidates retain original playback hashes,
 album and artist IDs, available quality hashes, and duration in seconds.
-`confidence`, when supplied, is `1 - dist` clamped to `[0,1]`; absent distances
-remain unknown. Quality hashes alone do not imply known file sizes; fetch
+`confidence`, when supplied, is a source-local score from 0 to 1; absence
+means unknown. Quality hashes alone do not imply known file sizes; fetch
 `entities.get` before displaying complete quality metadata. A valid empty service
 result returns an empty candidate array; invalid input and failed service responses
 throw errors.

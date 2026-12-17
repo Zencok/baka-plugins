@@ -125,3 +125,10 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 - Regression tests must fetch both exact versioned subscription URLs for the same source and follow a returned plugin URL to assert the actual package format; a JSON plugins list alone cannot distinguish V1 from V2.
 
 
+## Protected recognition distribution
+
+Maintain one implementation per supported main provider. Keep request construction
+and source protocols in local private build inputs; distribute validated protected
+artifacts while preserving the V2 marker, synchronous exports and standard SDK.
+Public tests cover transport-independent contracts. Keep protocol fixtures private.
+Do not confuse missing plaintext with resistance to runtime observation.
