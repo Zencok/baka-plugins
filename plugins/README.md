@@ -26,6 +26,18 @@ the fingerprint. Raw PCM is unsupported by this handler. Results use
 `{candidates: [entity]}` in service order. An empty array indicates no match.
 Preserve distinct track IDs even when titles coincide.
 
+## Kuwo recognition
+
+Call `recognition.identify({payload})` with
+`{audioBase64, format:"s16le", sampleRate:8000, channels:1}`.
+Supply exactly three seconds of raw mono signed 16-bit little-endian PCM
+(48000 bytes), without a WAV header, as standard Base64.
+Results use `{candidates:[entity]}` in service order, with the original track
+ID and optional `matchOffsetMs`. The match offset is measured in milliseconds.
+Fetch `entities.get` to complete quality metadata before playback.
+An empty array indicates no match. Access denial, rate limiting and other
+service failures throw separate errors.
+
 ## Kugou recognition
 
 Kugou declares `recognition.identify({payload})`. The payload is

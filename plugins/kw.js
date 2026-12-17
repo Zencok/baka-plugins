@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.6",
+  version: "1.1.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -40,6 +40,7 @@ const manifest = {
     "comments.list",
     "links.resolve",
     "links.share",
+    "recognition.identify",
   ],
   userVariables: [
     {
@@ -740,6 +741,8 @@ function createOperations(sdk) {
     }
     return value;
   }
+
+  async function identify() { throw Object.assign(new Error("Recognition unavailable in this revision"), {code:"not_supported"}); }
 
   function formatMusicItem(_) {
     let qualities = {};
@@ -2471,6 +2474,7 @@ function createOperations(sdk) {
   }
   return {
     search,
+    identify,
     entity: (entity) => entityKind(entity) === "artist" ? getArtistInfo(entity) : getMusicInfo(entity),
     collection: async (entity) => {
       const snapshot = importedSnapshot(entity);
@@ -2518,6 +2522,7 @@ function createOperations(sdk) {
 }
 
 const handlers = {
+  recognition: {identify: async ({payload},sdk) => operations(sdk).identify(payload)},
   search: async (request, sdk) =>
     pageResult(
       await operations(sdk).search(request.query, pageNumber(request.cursor), request.kind),
