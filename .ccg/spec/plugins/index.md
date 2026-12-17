@@ -123,3 +123,5 @@ Changed plugin releases follow the user's decimal carry convention: `1.0.9` beco
 
 - Physical template layout does not select the public API version. Keep V2 templates in plugins/ and V1 in plugins/v1/, while /api/v2/subscription(.json) and /v2/plugins serve V2. Original /api/subscription(.json), /plugins and /plugin URLs remain V1 compatibility endpoints. Retain /v1 aliases.
 - Regression tests must fetch both exact versioned subscription URLs for the same source and follow a returned plugin URL to assert the actual package format; a JSON plugins list alone cannot distinguish V1 from V2.
+
+
