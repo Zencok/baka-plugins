@@ -1,0 +1,12 @@
+{
+  "status": "completed",
+  "nextAction": "Archived",
+  "complexity": "L",
+  "domain": "plugins",
+  "branch": "main",
+  "currentPhase": "completed",
+  "createdAt": "2026-12-17T12:49:57.1715646Z",
+  "title": "Rotate Soda V2 session and bump patch",
+  "id": "rotate-soda-v2",
+  "risk": "high"
+}
