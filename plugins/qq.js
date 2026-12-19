@@ -162,7 +162,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.2.0",
+  version: "1.2.1",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -197,8 +197,8 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
-    "library.playlists",
   ],
+  optionalCapabilities: ["library.playlists"],
   userVariables: [
     {
       key: "qq_user_id",

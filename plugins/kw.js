@@ -187,7 +187,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.9",
+  version: "1.2.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -212,8 +212,8 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
-    "library.playlists",
   ],
+  optionalCapabilities: ["library.playlists"],
   userVariables: [
     {
       key: "kw_user_id",

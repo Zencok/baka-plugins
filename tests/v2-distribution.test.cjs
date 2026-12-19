@@ -271,7 +271,12 @@ test('every configured V2 source emits loadable SDK-only providers and correct q
       vm.runInNewContext(served.body, scope, { timeout: 1000 });
       const manifest = scope.module.exports.manifest;
       assert.equal(manifest.sourceId, platform + '.v1');
-      assert.equal(manifest.version, platform === 'qq-k' ? '1.0.7' : platform === 'soda' ? '1.1.2' : platform === 'kg' ? '1.1.7' : platform === 'kw' ? '1.1.9' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.6' : platform === 'am' ? '1.0.8' : platform === 'qq' ? '1.2.0' : '1.0.5');
+      assert.equal(manifest.version, platform === 'qq-k' ? '1.0.8' : platform === 'soda' ? '1.1.2' : platform === 'kg' ? '1.1.8' : platform === 'kw' ? '1.2.0' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.7' : platform === 'am' ? '1.0.8' : platform === 'qq' ? '1.2.1' : '1.0.5');
+      if (['qq', 'qq-k', 'kw', 'kg', 'wy'].includes(platform)) {
+        assert.ok(!manifest.capabilities.includes('library.playlists'));
+        assert.deepEqual(Array.from(manifest.optionalCapabilities), ['library.playlists']);
+        assert.equal(typeof scope.module.exports.handlers.library.playlists, 'function');
+      }
       if (config.plugins[platform + '.js']) assert.deepEqual(Array.from(manifest.supportedQualities), config.plugins[platform + '.js']);
       assert.doesNotMatch(served.body, /axios(?:_1)?\s*[.(]|crypto-js|require\(/);
     }

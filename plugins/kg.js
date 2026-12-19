@@ -184,7 +184,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.1.7",
+  version: "1.1.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -210,8 +210,8 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
-    "library.playlists",
   ],
+  optionalCapabilities: ["library.playlists"],
   userVariables: [
     {
       key: "kg_user_id",

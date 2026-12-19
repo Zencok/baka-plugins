@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.7",
+  version: "1.0.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -50,8 +50,8 @@ const manifest = {
     "comments.list",
     "links.resolve",
     "links.share",
-    "library.playlists",
   ],
+  optionalCapabilities: ["library.playlists"],
   userVariables: [
     {
       key: "qq_user_id",

@@ -29,6 +29,9 @@ test('every distributed source/provider passes native V2 inspection and loading'
         const summary = JSON.parse(result.stdout.trim());
         assert.equal(summary.providerId, entry.id);
         assert.equal(summary.version, entry.version);
+        if (['qq', 'qq-k', 'kw', 'kg', 'wy'].includes(platform)) {
+          assert.ok(summary.capabilities.includes('library.playlists'));
+        }
         assert.equal(summary.lean, true);
       }
     }
@@ -74,7 +77,7 @@ test('public providers load and paginate through the actual QuickJS HTTP SDK', {
       const result = await run(probe, [paths[platform]]);
       const summary = JSON.parse(result.stdout.trim());
       assert.equal(summary.providerId, 'cc.baka.' + platform);
-      assert.equal(summary.version, platform === 'kg' ? '1.1.7' : platform === 'kw' ? '1.1.9' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.6' : platform === 'am' ? '1.0.8' : platform === 'qq' ? '1.2.0' : '1.0.5');
+      assert.equal(summary.version, platform === 'kg' ? '1.1.8' : platform === 'kw' ? '1.2.0' : platform === 'mg' ? '1.0.7' : platform === 'wy' ? '1.1.7' : platform === 'am' ? '1.0.8' : platform === 'qq' ? '1.2.1' : '1.0.5');
       assert.equal(summary.lean, true);
     }
     const requestFile = path.join(directory, 'request.json');

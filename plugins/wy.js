@@ -175,7 +175,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.1.6",
+  version: "1.1.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -201,8 +201,8 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
-    "library.playlists",
   ],
+  optionalCapabilities: ["library.playlists"],
   userVariables: [
     {
       key: "wy_user_id",
