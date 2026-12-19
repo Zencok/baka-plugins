@@ -1,0 +1,1 @@
+Native fixture confirmed decoded group and pinned R&B and string ID 007. Only display labels change. 755 passed, 24 skipped.

@@ -87,6 +87,7 @@ function provider(id, overrides = {}) {
 
 const sdkFor = (id) => ({
   settings: {},
+  text: { decodeHtml: value => value.replace(/&#38;|&amp;/g, "&") },
   bytes: {
     encode: (value, encoding = "utf8") => Buffer.from(value, encoding).toString("hex"),
     decode: (value, encoding = "utf8") => Buffer.from(value, "hex").toString(encoding),
@@ -244,4 +245,16 @@ test("native QuickJS preserves tag pins, typed IDs and filters through the V2 ho
     assert.equal(path.dirname(path.resolve(directory)), path.resolve(os.tmpdir()));
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+for (const id of ["qq", "qq-k"]) test(id + " decodes playlist labels without changing category IDs", async () => {
+  const sdk = sdkFor(id);
+  sdk.http.request = async () => ({status: 200, headers: {}, body: {data: {categories: [
+    {}, {categoryGroupName: "A&amp;B", items: [{categoryId: "007", categoryName: "R&#38;B"}]},
+  ]}}});
+  const { items, pinned } = await allTags(provider(id), sdk, 1);
+  assert.equal(items[0].title, "R&B");
+  assert.equal(items[0].group, "A&B");
+  assert.equal(pinned[0].title, "R&B");
+  assert.equal(pinned[0].id, "007");
 });

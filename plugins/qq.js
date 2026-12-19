@@ -162,7 +162,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.6",
+  version: "1.1.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1951,10 +1951,10 @@ function createOperations(sdk) {
       )
     ).data.data.categories;
     const data = res.slice(1).map((_) => ({
-      title: _.categoryGroupName,
+      title: sdk.text.decodeHtml(_.categoryGroupName || ""),
       data: _.items.map((tag) => ({
         id: tag.categoryId,
-        title: tag.categoryName,
+        title: sdk.text.decodeHtml(tag.categoryName || ""),
       })),
     }));
     const pinned = [];

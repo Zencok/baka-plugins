@@ -1,0 +1,1 @@
+Exercise encoded labels, use existing HTML decoders before grouping, synchronize package versions, test distribution and review diffs.

@@ -1,0 +1,12 @@
+{
+  "id": "qq-tag-entities",
+  "title": "Decode QQ playlist category titles",
+  "complexity": "L",
+  "risk": "medium",
+  "domain": "plugins",
+  "branch": "main",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": "None",
+  "createdAt": "2026-12-19T13:09:39.113070"
+}

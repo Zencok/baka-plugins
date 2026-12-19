@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.3",
+  version: "1.0.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1778,10 +1778,10 @@ function createOperations(sdk) {
       )
     ).data.data.categories;
     const data = res.slice(1).map((_) => ({
-      title: _.categoryGroupName,
+      title: sdk.text.decodeHtml(_.categoryGroupName || ""),
       data: _.items.map((tag) => ({
         id: tag.categoryId,
-        title: tag.categoryName,
+        title: sdk.text.decodeHtml(tag.categoryName || ""),
       })),
     }));
     const pinned = [];

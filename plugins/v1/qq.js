@@ -1186,10 +1186,10 @@ async function getRecommendSheetTags() {
     )
   ).data.data.categories;
   const data = res.slice(1).map((_) => ({
-    title: _.categoryGroupName,
+    title: he.decode(_.categoryGroupName || ""),
     data: _.items.map((tag) => ({
       id: tag.categoryId,
-      title: tag.categoryName,
+      title: he.decode(tag.categoryName || ""),
     })),
   }));
   const pinned = [];
@@ -1488,7 +1488,7 @@ module.exports = {
   getHotSearch,
   platform: "QQ音乐",
   author: "BakaMusic",
-  version: "1.3.8",
+  version: "1.3.9",
   srcUrl: UPDATE_URL,
   cacheControl: "no-cache",
   primaryKey: ["id", "songmid"],
