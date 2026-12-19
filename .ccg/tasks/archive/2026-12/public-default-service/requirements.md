@@ -1,0 +1,2 @@
+Default daily recommendations, account playlists and their connection links to the requested HTTPS service on public V2 providers. Accept bare host, HTTPS origin and HTTPS origin with trailing slash. Preserve explicit alternate servers, allowed host checks, and all existing identities. Keep V1 unchanged.
+Extend the server list with the requested additional HTTPS origin and its equivalent forms. Separately verify current service deployment read-only.

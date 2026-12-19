@@ -1,0 +1,12 @@
+{
+  "id": "public-default-service",
+  "title": "Set the public V2 account service default and verify equivalent HTTPS settings",
+  "status": "completed",
+  "complexity": "L",
+  "risk": "medium",
+  "domain": "plugins",
+  "currentPhase": "completed",
+  "nextAction": "Reviewed and committed locally. No push or release requested.",
+  "createdAt": "2026-12-19T12:49:45.4260315Z",
+  "branch": "main"
+}
