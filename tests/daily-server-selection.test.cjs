@@ -5,8 +5,10 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const defaultOrigin = 'https://ms.xianyumusic.cn';
-const origins = [defaultOrigin, 'https://mc.vsaa.cn', 'https://qm.xww.ccwu.cc'];
+const v1Default = 'https://ms.xianyumusic.cn';
+const v2Default = 'https://mc.vsaa.cn';
+const origins = [v1Default, v2Default, 'https://qm.xww.ccwu.cc'];
+const extraOrigin = 'https://qz.xisb.cn';
 
 // Execute the distributed files with offline transports, including the public
 // V2 handler adapter. No copied URL resolver or live service is used here.
@@ -47,16 +49,22 @@ function load(format, id, variables) {
     manifest: format ? plugin.manifest : plugin,
     daily: () => format ? plugin.handlers.discovery.daily({}, sdk)
       : plugin.getDailyRecommendations(),
+    playlists: () => plugin.handlers.library.playlists({ cursor: null, limit: 30 }, sdk),
   };
 }
 
 for (const format of ['', 'v2']) {
-  for (const id of ['qq', 'wy', 'kg', 'kw']) {
-    const label = `${format || 'v1'}/${id}`;
+  const defaultOrigin = format ? v2Default : v1Default;
+  const allowed = format ? [...origins, extraOrigin] : origins;
+  const providers = ['qq', 'wy', 'kg', 'kw'];
+  if (format) providers.push('qq-k');
+  for (const provider of providers) {
+    const id = provider === 'qq-k' ? 'qq' : provider;
+    const label = `${format || 'v1'}/${provider}`;
     const token = id === 'qq' ? 'daily_test_user' : id + '_' + 'a'.repeat(48);
     const configurations = [
       [undefined, defaultOrigin],
-      ...origins.flatMap(origin => {
+      ...allowed.flatMap(origin => {
         const host = new URL(origin).hostname;
         return [[host, origin], [host + '/', origin], ['  ' + host.toUpperCase() + '  ', origin],
           [origin, origin], [origin + '/', origin]];
@@ -70,18 +78,19 @@ for (const format of ['', 'v2']) {
         'https://ms.xianyumusic.cn@attacker.example',
         'https://ms.xianyumusic.cn/private', 'https://ms.xianyumusic.cn?next=evil',
         'https://ms.xianyumusic.cn#evil', 'https://ms.xianyumusic.cn:8443',
+        'https://qz.xisb.cn/other', 'https://qz.xisb.cn.attacker.example',
         42, {},
       ].map(value => [value, defaultOrigin]),
     ];
 
     test(`${label}: exposes the daily server setting`, () => {
-      const { manifest } = load(format, id, {});
+      const { manifest } = load(format, provider, {});
       assert.equal(manifest.userVariables.filter(value => value.key === 'daily_server').length, 1);
     });
 
     test(`${label}: unconfigured daily connection follows the selected server`, async () => {
       for (const [daily_server, expected] of configurations) {
-        const { daily, calls } = load(format, id, { daily_server });
+        const { daily, calls } = load(format, provider, { daily_server });
         const result = await daily();
         assert.equal(result.state, 'unconfigured');
         const connect = new URL(result.connectUrl);
@@ -92,9 +101,27 @@ for (const format of ['', 'v2']) {
       }
     });
 
+    if (format) {
+      test(`${label}: account playlists and connection links use the selected daily server`, async () => {
+        for (const [daily_server, expected] of configurations) {
+          const empty = load(format, provider, { daily_server });
+          const page = await empty.playlists();
+          assert.equal(page.state, 'unconfigured');
+          assert.equal(page.connectUrl, expected + '/connect');
+          assert.equal(empty.calls.length, 0);
+
+          const connected = load(format, provider, { daily_server, [id + '_user_id']: token });
+          await assert.rejects(connected.playlists(), /offline daily request/);
+          assert.equal(connected.calls.length, 1);
+          assert.equal(new URL(connected.calls[0].url).origin, expected);
+          assert.equal(connected.calls[0].headers['X-User-Id'], token);
+        }
+      });
+    }
+
     test(`${label}: configured daily requests only send credentials to an allowed server`, async () => {
       for (const [daily_server, expected] of configurations) {
-        const { daily, calls } = load(format, id, { daily_server, [id + '_user_id']: token });
+        const { daily, calls } = load(format, provider, { daily_server, [id + '_user_id']: token });
         const result = await daily();
         assert.notEqual(result.state, 'ready');
         assert.equal(calls.length, 1, JSON.stringify(daily_server));

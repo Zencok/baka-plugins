@@ -5,7 +5,7 @@
 
 function dailyServerUrl(path, variables) {
   const selected = String(variables.daily_server || "").trim().replace(/^https:\/\//i, "").replace(/\/+$/, "").toLowerCase();
-  const allowed = ["ms.xianyumusic.cn", "mc.vsaa.cn", "qm.xww.ccwu.cc"];
+  const allowed = ["mc.vsaa.cn", "ms.xianyumusic.cn", "qm.xww.ccwu.cc", "qz.xisb.cn"];
   return "https://" + (allowed.includes(selected) ? selected : allowed[0]) + path;
 }
 
@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.8",
+  version: "1.0.9",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -58,7 +58,7 @@ const manifest = {
       name: "用户 ID",
       hint: "前往所选服务的 /connect 扫码连接 QQ 音乐，复制用户 ID 后填入。此 ID 由本站生成，不是 QQ 号。每日推荐无需审核。",
     },
-    { key: "daily_server", name: "每日推荐服务域名", hint: "直接填写域名：ms.xianyumusic.cn（默认）、mc.vsaa.cn 或 qm.xww.ccwu.cc，无需 https://。连接账号与获取推荐须使用同一服务。" },
+    { key: "daily_server", name: "每日推荐与歌单服务域名", hint: "留空使用 mc.vsaa.cn，也可选 ms.xianyumusic.cn、qm.xww.ccwu.cc 或 qz.xisb.cn。支持域名或 HTTPS 地址，末尾可带 /。请使用签发连接码的服务。" },
   ],
   hints: {
     importMusicSheet: [

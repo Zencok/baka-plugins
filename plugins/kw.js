@@ -176,7 +176,7 @@ return globalThis.factory;})(sandbox);})(globalThis);
 
 function dailyServerUrl(path, variables) {
   const selected = String(variables.daily_server || "").trim().replace(/^https:\/\//i, "").replace(/\/+$/, "").toLowerCase();
-  const allowed = ["ms.xianyumusic.cn", "mc.vsaa.cn", "qm.xww.ccwu.cc"];
+  const allowed = ["mc.vsaa.cn", "ms.xianyumusic.cn", "qm.xww.ccwu.cc", "qz.xisb.cn"];
   return "https://" + (allowed.includes(selected) ? selected : allowed[0]) + path;
 }
 
@@ -187,7 +187,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.2.0",
+  version: "1.2.1",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -220,7 +220,7 @@ const manifest = {
       name: "酷我连接码",
       hint: "连接酷我账号后，将 kw_ 开头的连接码填入此处；登录入口为所选服务的 /connect?platform=kw",
     },
-    { key: "daily_server", name: "每日推荐服务域名", hint: "直接填写域名：ms.xianyumusic.cn（默认）、mc.vsaa.cn 或 qm.xww.ccwu.cc，无需 https://。连接账号与获取推荐须使用同一服务。" },
+    { key: "daily_server", name: "每日推荐与歌单服务域名", hint: "留空使用 mc.vsaa.cn，也可选 ms.xianyumusic.cn、qm.xww.ccwu.cc 或 qz.xisb.cn。支持域名或 HTTPS 地址，末尾可带 /。请使用签发连接码的服务。" },
   ],
   hints: {
     importMusicSheet: [

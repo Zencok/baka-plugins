@@ -164,7 +164,7 @@ return globalThis.factory;})(sandbox);})(globalThis);
 
 function dailyServerUrl(path, variables) {
   const selected = String(variables.daily_server || "").trim().replace(/^https:\/\//i, "").replace(/\/+$/, "").toLowerCase();
-  const allowed = ["ms.xianyumusic.cn", "mc.vsaa.cn", "qm.xww.ccwu.cc"];
+  const allowed = ["mc.vsaa.cn", "ms.xianyumusic.cn", "qm.xww.ccwu.cc", "qz.xisb.cn"];
   return "https://" + (allowed.includes(selected) ? selected : allowed[0]) + path;
 }
 
@@ -175,7 +175,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.1.7",
+  version: "1.1.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -207,9 +207,9 @@ const manifest = {
     {
       key: "wy_user_id",
       name: "网易云连接码",
-      hint: "在所选服务的 /connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于个人每日推荐。",
+      hint: "在所选服务的 /connect?platform=wy 登录后，将 wy_ 开头的连接码填入此处，用于每日推荐和平台歌单。",
     },
-    { key: "daily_server", name: "每日推荐服务域名", hint: "直接填写域名：ms.xianyumusic.cn（默认）、mc.vsaa.cn 或 qm.xww.ccwu.cc，无需 https://。连接账号与获取推荐须使用同一服务。" },
+    { key: "daily_server", name: "每日推荐与歌单服务域名", hint: "留空使用 mc.vsaa.cn，也可选 ms.xianyumusic.cn、qm.xww.ccwu.cc 或 qz.xisb.cn。支持域名或 HTTPS 地址，末尾可带 /。请使用签发连接码的服务。" },
   ],
   hints: {
     importMusicSheet: [
