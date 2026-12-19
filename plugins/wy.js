@@ -175,7 +175,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.1.5",
+  version: "1.1.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -2352,14 +2352,17 @@ function createOperations(sdk) {
     if (entity && (!String(entity.id).startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(ref))) throw new Error("账号已切换，请刷新歌单");
     const size = Math.min(r.limit || 30,100);
     const binding = prefix + ref + ":" + size + ":";
-    const page = r.cursor == null ? 1 : Number(String(r.cursor).slice(binding.length));
-    if (r.cursor != null && (!String(r.cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
+    const cursor = r.cursor == null ? "" : String(r.cursor);
+    const match = cursor.startsWith(binding) && /^(\d+)(?:-([a-f0-9]{24}))?$/.exec(cursor.slice(binding.length));
+    const page = r.cursor == null ? 1 : Number(match?.[1]);
+    if (r.cursor != null && (!match || page < 2 || page > 10000)) throw new Error("Invalid cursor");
+    let revision = match?.[2];
     const offset = (page - 1) * size;
     async function read(path) {
       const url = site(path);
       if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
       const headers = {"X-User-Id":key};
-      if (entity) headers.Accept = "application/vnd.lyramesh.track-ids+json";
+      if (entity) headers.Accept = "application/vnd.lyramesh.playlist-snapshot+json";
       const response = await sdk.http.request({method:"GET",url,headers,responseType:"json",timeoutMs:25000});
       if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
       return response.body.data;
@@ -2367,23 +2370,71 @@ function createOperations(sdk) {
     const sheet = (id,title,artwork,count) => ({type:"sheet",id:prefix + id,title:String(title || "未命名歌单"),
       artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
     let rows, total, more;
-    const data = await read("/api/wy/library/playlists?page=" + page + "&size=" + size + (entity ? "&id=" + encodeURIComponent(ref) : ""));
+    const path = "/api/wy/library/playlists?page=" + page + "&size=" + size;
     if (!entity) {
-      rows = data.items.map(x => ({...sheet(x.id, x.name, x.coverImgUrl, x.trackCount), subscribed: !!x.subscribed}));
+      const data = await read(path);
+      rows = data.items.map(x => {
+        const direct = x.privacy === 0 && x.specialType === 0;
+        return {...sheet((direct ? "public_" : "") + x.id, x.name, x.coverImgUrl, x.trackCount),
+          subscribed: !!x.subscribed};
+      });
       more = !!data.more;
     } else {
-      // Older sites supply complete songs. Use their IDs with the same local resolver.
-      const ids = data.ids ?? data.items.map(x => x.id);
+      const id = ref.replace(/^public_/, "");
+      if (!/^[1-9]\d*$/.test(id)) throw new Error("请刷新歌单");
+      const cacheKey = "wy-index:" + prefix + ref;
+      const valid = ids => Array.isArray(ids) && ids.length <= 100000 &&
+        ids.every(x => Number.isSafeInteger(x) && x > 0);
+      let index, ids;
+      if (revision) {
+        const saved = JSON.parse(await sdk.storage.get(cacheKey) || "null");
+        if (!saved || saved.revision !== revision || saved.expires <= Date.now() || !valid(saved.ids))
+          throw new Error("歌单已更新，请刷新");
+        index = saved.ids;
+      } else if (page === 1 && ref.startsWith("public_")) {
+        try {
+          const response = await httpGet("https://music.163.com/api/v3/playlist/detail?id=" + id + "&n=0&s=0",
+            {headers:{Referer:"https://music.163.com/"},timeout:10000});
+          const playlist = response.data?.playlist;
+          const list = playlist?.trackIds?.map(x => x.id);
+          if (response.data?.code === 200 && valid(list) && list.length === playlist.trackCount &&
+              (entity.worksNum == null || list.length === entity.worksNum)) index = list;
+        } catch (_) { /* Use the account index when the public index is unavailable. */ }
+      }
+      if (!index) {
+        const data = await read(path + "&id=" + id);
+        total = Number(data.total);
+        if (data.snapshot === true) {
+          if (!valid(data.ids) || data.ids.length !== total) throw new Error("歌单不完整，请刷新");
+          index = data.ids;
+        } else {
+          // Older sites return just the requested page.
+          ids = data.ids ?? data.items.map(x => x.id);
+        }
+      }
+      if (index) {
+        total = index.length;
+        ids = index.slice(offset, offset + size);
+        if (page === 1 && total <= size) await sdk.storage.remove(cacheKey);
+        if (page === 1 && total > size) {
+          revision = sdk.crypto.hash("sha256",sdk.bytes.encode(JSON.stringify(index),"utf8")).slice(0,24);
+          const registry = "wy-index-keys";
+          const keys = JSON.parse(await sdk.storage.get(registry) || "[]")
+            .filter(x => typeof x === "string" && x.startsWith("wy-index:library-") && x !== cacheKey);
+          while (keys.length >= 8) await sdk.storage.remove(keys.shift());
+          await sdk.storage.set(cacheKey,JSON.stringify({revision,ids:index,expires:Date.now()+3600000}));
+          await sdk.storage.set(registry,JSON.stringify([...keys,cacheKey]));
+        }
+      }
       const tracks = await getValidMusicItems(ids, {strict:true, withQuality:true});
       const byId = new Map(tracks.map(song => [String(song.id), song]));
       rows = ids.map(id => byId.get(String(id))).filter(Boolean);
-      total = Number(data.total);
     }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
     const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
     if (more == null) more = offset + size < total;
     if (!items.length && more) throw new Error("歌单已更新，请刷新");
-    return {items, nextCursor:more ? binding + (page + 1) : null, state:"ready", ...(total == null ? {} : {total})};
+    return {items, nextCursor:more ? binding + (page + 1) + (revision ? "-" + revision : "") : null, state:"ready", ...(total == null ? {} : {total})};
   }
 
   return {

@@ -96,7 +96,7 @@ test("all seven V2 providers load with no Node/DOM/package globals and declare i
   for (const id of ids) {
     const { plugin } = load(id);
     assert.equal(plugin.manifest.id, "cc.baka." + id);
-    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.7" : id === "kw" ? "1.1.9" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.5" : id === "am" ? "1.0.8" : id === "qq" ? "1.2.0" : "1.0.5");
+    assert.equal(plugin.manifest.version, id === "kg" ? "1.1.7" : id === "kw" ? "1.1.9" : id === "mg" ? "1.0.7" : id === "wy" ? "1.1.6" : id === "am" ? "1.0.8" : id === "qq" ? "1.2.0" : "1.0.5");
     assert.equal(plugin.manifest.sourceId, id + ".v1");
     assert.equal(plugin.manifest.author, "BakaMusic");
     for (const capability of plugin.manifest.capabilities) {
@@ -672,4 +672,44 @@ async function requestMusicUrl(item, quality, sdk) { return { code: 200, url: "h
       sdk,
     ),
   );
+});
+
+test("WY account snapshots split public and private, refresh and bind revisions", async () => {
+  const {plugin}=load("wy");
+  plugin.manifest.srcUrl="https://music.example.test/api/plugins/source/wy.js";
+  let direct=0, server=0;
+  const {sdk}=sdkFor(r=>{
+    if(r.url.includes("/api/wy/library/")) {
+      if(!r.url.includes("&id=")) return {code:0,data:{items:[0,5,0,0].map((specialType,i)=>({
+        id:10+i,privacy:i===2?10:0,specialType,trackCount:3,subscribed:i===3
+      }))}};
+      server++;
+      return {code:0,data:{snapshot:true,ids:[2,1,2],total:3}};
+    }
+    assert.ok(!JSON.stringify(r).includes("fixture-code"));
+    if(r.url.includes("/api/v3/playlist/detail")) {
+      direct++;
+      const ids=direct===1?[1,2,1]:direct===2?[2,1,2]:[1];
+      return {code:200,playlist:{trackCount:3,trackIds:ids.map(id=>({id}))}};
+    }
+    return {code:200,songs:[1,2].map(id=>({id,name:"Song"+id,ar:[],al:{}})),privileges:[]};
+  },{wy_user_id:"fixture-code"});
+  const values=new Map();
+  sdk.storage={get:async k=>values.get(k),set:async(k,v)=>values.set(k,v),remove:async k=>values.delete(k)};
+  const api=plugin.handlers;
+  const sheets=(await api.library.playlists({},sdk)).items;
+  const page=(entity,cursor)=>api.collections.members({entity,cursor,kind:"music",limit:2},sdk);
+  const first=await page(sheets[0]);
+  assert.deepEqual(Array.from(first.items,x=>Number(x.id)),[1,2]);
+  assert.deepEqual(Array.from((await page(sheets[0],first.nextCursor)).items,x=>Number(x.id)),[1]);
+  assert.equal(direct,1);
+  await page(sheets[0]);
+  await assert.rejects(page(sheets[0],first.nextCursor));
+  for(const sheet of sheets.slice(1)){
+    const a=await page(sheet);
+    assert.deepEqual(Array.from(a.items,x=>Number(x.id)),[2,1]);
+    await page(sheet,a.nextCursor);
+  }
+  assert.equal(server,3);
+  assert.equal(direct,3);
 });
