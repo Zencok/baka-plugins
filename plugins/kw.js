@@ -187,7 +187,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.1.8",
+  version: "1.1.9",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -212,6 +212,7 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
+    "library.playlists",
   ],
   userVariables: [
     {
@@ -2643,6 +2644,70 @@ function createOperations(sdk) {
     };
     return entity;
   }
+
+  async function personalPage(r, entity) {
+    const key = String(sdk.settings?.kw_user_id || "").trim();
+    const site = path => dailyServerUrl(path, sdk.settings || {});
+    if (!key) {
+      if (entity) throw new Error("请先连接账号");
+      return {state:"unconfigured",connectUrl:site("/connect"),items:[],nextCursor:null};
+    }
+    const scope = sdk.crypto.hash("sha256",sdk.bytes.encode(site("/") + key,"utf8")).slice(0,24);
+    const prefix = "library-" + scope + "-";
+    const ref = entity ? String(entity.id).slice(prefix.length) : "";
+    if (entity && (!String(entity.id).startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(ref))) throw new Error("账号已切换，请刷新歌单");
+    const size = Math.min(r.limit || 30,80);
+    const binding = prefix + ref + ":" + size + ":";
+    const page = r.cursor == null ? 1 : Number(String(r.cursor).slice(binding.length));
+    if (r.cursor != null && (!String(r.cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
+    const offset = (page - 1) * size;
+    async function read(path) {
+      const url = site(path);
+      if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
+      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
+      return response.body.data;
+    }
+    const sheet = (id,title,artwork,count) => ({type:"sheet",id:prefix + id,title:String(title || "未命名歌单"),
+      artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
+    let rows, total, more;
+    // Reuse the connected account. Never persist the direct URL or session fields.
+    const data = await read("/api/kw/recommendations/daily");
+    const q = new URL(data.url).searchParams;
+    const uid = q.get("loginUid"), sid = q.get("loginSid"), devid = q.get("appuid");
+    if (![uid, sid, devid].every(x => /^[0-9]+$/.test(x || ""))) throw new Error("请重新连接酷我音乐");
+    const params = new URLSearchParams({op:entity ? "pl3_getlist" : "pl3_getuserlists",
+      uid, devid, encode:"utf-8", plat:"ar", corp:"kuwo", prod:q.get("prod"), source:q.get("source"),
+      ttime:String(Date.now())});
+    if (entity) {
+      if (!/^[0-9]+$/.test(ref)) throw new Error("Invalid playlist");
+      params.set("pid",ref);
+      params.set("pn",String(page - 1));
+      params.set("rn",String(size));
+      params.set("sig","0");
+    } else params.set("recommend","1");
+    const result = await sdk.http.request({method:"GET",url:"https://nplserver.kuwo.cn/pl.svc?" + params,
+      headers:{Cookie:"uid=" + uid + "; sid=" + sid + "; appuid=" + devid + "; apiversion=52"},
+      timeoutMs:15000,responseType:"json"});
+    const body = result.body;
+    if (result.status !== 200 || Number(body?.errcode) !== 0) throw new Error("酷我歌单暂不可用");
+    if (!entity) {
+      rows = body.plist.filter(x => Number(x.hidden || 0) === 0 && ["GENERAL","MYFAVORITE"].includes(x.type))
+        .map(x => sheet(x.id,x.title,x.pic,x.musicnum));
+      total = rows.length;
+      rows = rows.slice(offset,offset + size);
+    } else {
+      total = Number(body.info.total);
+      rows = body.info.musiclist.map(x => formatDailyMusicItem({data:{...x,
+        rid:String(x.id || x.musicrid || "").replace(/^MUSIC_/,""),img:x.pic || x.albumpic}}));
+    }
+    if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
+    const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
+    if (more == null) more = offset + size < total;
+    if (!items.length && more) throw new Error("歌单已更新，请刷新");
+    return {items, nextCursor:more ? binding + (page + 1) : null, state:"ready", ...(total == null ? {} : {total})};
+  }
+
   return {
     search,
     identify,
@@ -2681,6 +2746,7 @@ function createOperations(sdk) {
     tags: getRecommendSheetTags,
     playlists: getRecommendSheetsByTag,
     hotSearch: getHotSearch,
+    personalPage,
     daily: getDailyRecommendations,
 
     resolve: getMediaSource,
@@ -2823,3 +2889,13 @@ function bindPageHandlers() {
 }
 bindPageHandlers();
 module.exports = { manifest, handlers };
+
+// Account sheets use an opaque, settings-bound identity. Public collections keep their own protocol.
+{
+  const api = handlers;
+  api.library = { playlists: (r, sdk) => operations(sdk).personalPage(r) };
+  const { get, members } = api.collections;
+  const personal = r => /^library-[a-f0-9]{24}-/.test(String(r.entity?.id || ""));
+  api.collections.get = (r, sdk) => personal(r) ? Promise.resolve(r.entity) : get(r, sdk);
+  api.collections.members = (r, sdk) => personal(r) ? operations(sdk).personalPage(r, r.entity) : members(r, sdk);
+}

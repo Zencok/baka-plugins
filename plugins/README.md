@@ -1,8 +1,8 @@
 # Public QuickJS V2 providers
 
 These eight templates implement the public V2 catalog, collection, discovery,
-media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.8`,
-Kugou `1.1.4`, NetEase `1.1.3`, QQ `1.1.6`, Apple Music `1.0.8`,
+media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.9`,
+Kugou `1.1.5`, NetEase `1.1.4`, QQ `1.1.8`, Apple Music `1.0.8`,
 Migu `1.0.7`, Bilibili `1.0.5` and Soda `1.0.9`. Stable package IDs are:
 `cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`, `cc.baka.kg`, `cc.baka.kw`,
 `cc.baka.mg`, `cc.baka.bilibili` and `cc.baka.soda`. Their source protocol

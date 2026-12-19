@@ -175,7 +175,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.1.3",
+  version: "1.1.4",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -201,6 +201,7 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
+    "library.playlists",
   ],
   userVariables: [
     {
@@ -2337,6 +2338,45 @@ function createOperations(sdk) {
     };
     return entity;
   }
+
+  async function personalPage(r, entity) {
+    const key = String(sdk.settings?.wy_user_id || "").trim();
+    const site = path => dailyServerUrl(path, sdk.settings || {});
+    if (!key) {
+      if (entity) throw new Error("请先连接账号");
+      return {state:"unconfigured",connectUrl:site("/connect"),items:[],nextCursor:null};
+    }
+    const scope = sdk.crypto.hash("sha256",sdk.bytes.encode(site("/") + key,"utf8")).slice(0,24);
+    const prefix = "library-" + scope + "-";
+    const ref = entity ? String(entity.id).slice(prefix.length) : "";
+    if (entity && (!String(entity.id).startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(ref))) throw new Error("账号已切换，请刷新歌单");
+    const size = Math.min(r.limit || 30,100);
+    const binding = prefix + ref + ":" + size + ":";
+    const page = r.cursor == null ? 1 : Number(String(r.cursor).slice(binding.length));
+    if (r.cursor != null && (!String(r.cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
+    const offset = (page - 1) * size;
+    async function read(path) {
+      const url = site(path);
+      if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
+      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
+      return response.body.data;
+    }
+    const sheet = (id,title,artwork,count) => ({type:"sheet",id:prefix + id,title:String(title || "未命名歌单"),
+      artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
+    let rows, total, more;
+    const data = await read("/api/wy/library/playlists?page=" + page + "&size=" + size + (entity ? "&id=" + encodeURIComponent(ref) : ""));
+    rows = entity ? data.items.map(x => formatMusicItem(x)) :
+      data.items.map(x => ({...sheet(x.id, x.name, x.coverImgUrl, x.trackCount), subscribed: !!x.subscribed}));
+    if (entity) total = Number(data.total);
+    else more = !!data.more;
+    if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
+    const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
+    if (more == null) more = offset + size < total;
+    if (!items.length && more) throw new Error("歌单已更新，请刷新");
+    return {items, nextCursor:more ? binding + (page + 1) : null, state:"ready", ...(total == null ? {} : {total})};
+  }
+
   return {
     search,
     identify,
@@ -2376,6 +2416,7 @@ function createOperations(sdk) {
     tags: getRecommendSheetTags,
     playlists: getRecommendSheetsByTag,
     hotSearch: getHotSearch,
+    personalPage,
     daily: getDailyRecommendations,
 
     resolve: getMediaSource,
@@ -2518,3 +2559,13 @@ function bindPageHandlers() {
 }
 bindPageHandlers();
 module.exports = { manifest, handlers };
+
+// Account sheets use an opaque, settings-bound identity. Public collections keep their own protocol.
+{
+  const api = handlers;
+  api.library = { playlists: (r, sdk) => operations(sdk).personalPage(r) };
+  const { get, members } = api.collections;
+  const personal = r => /^library-[a-f0-9]{24}-/.test(String(r.entity?.id || ""));
+  api.collections.get = (r, sdk) => personal(r) ? Promise.resolve(r.entity) : get(r, sdk);
+  api.collections.members = (r, sdk) => personal(r) ? operations(sdk).personalPage(r, r.entity) : members(r, sdk);
+}

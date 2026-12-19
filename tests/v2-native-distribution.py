@@ -63,8 +63,8 @@ try:
         for field in ["name", "author", "version"]:
             assert manifest[field] == entry[field], f"Subscription {field} mismatch"
         assert manifest["version"] == {
-            "am": "1.0.8", "wy": "1.1.2", "qq": "1.1.7", "qq-k": "1.0.4",
-            "kg": "1.1.3", "kw": "1.1.7", "mg": "1.0.7", "bilibili": "1.0.5", "soda": "1.1.2",
+            "am": "1.0.8", "wy": "1.1.4", "qq": "1.1.8", "qq-k": "1.0.5",
+            "kg": "1.1.5", "kw": "1.1.9", "mg": "1.0.7", "bilibili": "1.0.5", "soda": "1.1.2",
         }[manifest["id"].rsplit(".", 1)[-1]]
         packages.append({"id": manifest["id"], "source": source, "enabled": True, "variables": {}})
     take(library.baka_restore_plugins(engine, json.dumps({"plugins": packages, "bindings": []}).encode()))

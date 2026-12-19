@@ -162,7 +162,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.7",
+  version: "1.1.8",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -197,6 +197,7 @@ const manifest = {
     "links.resolve",
     "links.share",
     "recognition.identify",
+    "library.playlists",
   ],
   userVariables: [
     {
@@ -2265,6 +2266,54 @@ function createOperations(sdk) {
     };
     return entity;
   }
+
+  async function personalPage(r, entity) {
+    const key = String(sdk.settings?.qq_user_id || "").trim();
+    const site = path => dailyServerUrl(path, sdk.settings || {});
+    if (!key) {
+      if (entity) throw new Error("请先连接账号");
+      return {state:"unconfigured",connectUrl:site("/connect"),items:[],nextCursor:null};
+    }
+    const scope = sdk.crypto.hash("sha256",sdk.bytes.encode(site("/") + key,"utf8")).slice(0,24);
+    const prefix = "library-" + scope + "-";
+    const ref = entity ? String(entity.id).slice(prefix.length) : "";
+    if (entity && (!String(entity.id).startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(ref))) throw new Error("账号已切换，请刷新歌单");
+    const size = Math.min(r.limit || 30,100);
+    const binding = prefix + ref + ":" + size + ":";
+    const page = r.cursor == null ? 1 : Number(String(r.cursor).slice(binding.length));
+    if (r.cursor != null && (!String(r.cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
+    const offset = (page - 1) * size;
+    async function read(path) {
+      const url = site(path);
+      if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
+      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
+      return response.body.data;
+    }
+    const sheet = (id,title,artwork,count) => ({type:"sheet",id:prefix + id,title:String(title || "未命名歌单"),
+      artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
+    let rows, total, more;
+    if (!entity) {
+      const data = await read("/api/playlists");
+      rows = data.playlists.filter(x => x.dir_id === 201 || (x.tid > 0 && x.dir_id > 0));
+      if (!rows.some(x => x.dir_id === 201)) rows.unshift({dir_id:201,tid:0,name:"我喜欢"});
+      rows = rows.map(x => sheet(x.dir_id + "_" + x.tid, x.name, x.cover, x.song_num));
+      total = rows.length;
+      rows = rows.slice(offset, offset + size);
+    } else {
+      if (!/^[0-9]+_[0-9]+$/.test(ref)) throw new Error("Invalid playlist");
+      const [dir, tid] = ref.split("_");
+      const data = await read("/api/list?page=" + page + "&size=" + size + "&dir_id=" + dir + "&tid=" + tid);
+      total = Number(data.total);
+      rows = data.list.map(({songInfo: x}) => formatMusicItem({...x, title:x.title || x.name}));
+    }
+    if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
+    const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
+    if (more == null) more = offset + size < total;
+    if (!items.length && more) throw new Error("歌单已更新，请刷新");
+    return {items, nextCursor:more ? binding + (page + 1) : null, state:"ready", ...(total == null ? {} : {total})};
+  }
+
   return {
     search,
     identify,
@@ -2303,6 +2352,7 @@ function createOperations(sdk) {
     tags: getRecommendSheetTags,
     playlists: getRecommendSheetsByTag,
     hotSearch: getHotSearch,
+    personalPage,
     daily: getDailyRecommendations,
 
     resolve: getMediaSource,
@@ -2449,3 +2499,13 @@ for (const [group, key] of [["entities", "get"], ["collections", "get"], ["links
   handlers[group][key] = async (request, sdk) => qqArtworkResult(await handler(request, sdk), group !== "links");
 }
 module.exports = { manifest, handlers };
+
+// Account sheets use an opaque, settings-bound identity. Public collections keep their own protocol.
+{
+  const api = handlers;
+  api.library = { playlists: (r, sdk) => operations(sdk).personalPage(r) };
+  const { get, members } = api.collections;
+  const personal = r => /^library-[a-f0-9]{24}-/.test(String(r.entity?.id || ""));
+  api.collections.get = (r, sdk) => personal(r) ? Promise.resolve(r.entity) : get(r, sdk);
+  api.collections.members = (r, sdk) => personal(r) ? operations(sdk).personalPage(r, r.entity) : members(r, sdk);
+}
