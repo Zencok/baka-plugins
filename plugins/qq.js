@@ -162,7 +162,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.2.2",
+  version: "1.2.3",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2338,8 +2338,15 @@ function createOperations(sdk) {
         rows = await playlistSongs(data.songlist);
       } else {
         const data = await read("/api/list?page=" + page + "&size=" + size + "&dir_id=" + dir + "&tid=" + tid);
-        total = Number(data.total);
+        // The service counts source positions, including duplicate or unavailable
+        // songs. Only the host knows the final number of distinct playable rows.
+        const sourceTotal = Number(data.total);
+        if (data.total == null || !Number.isSafeInteger(sourceTotal) || sourceTotal < 0)
+          throw new Error("Invalid playlist page");
         rows = await playlistSongs(Array.isArray(data.ids) ? data.ids.map(id => ({id})) : data.list.map(x => x.songInfo));
+        if ((!rows.length && (sourceTotal || offset)) || offset + rows.length > sourceTotal)
+          throw new Error("歌单已更新，请刷新");
+        more = offset + size < sourceTotal;
       }
     }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
