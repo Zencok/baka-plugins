@@ -2,7 +2,7 @@
 
 These eight templates implement the public V2 catalog, collection, discovery,
 media, lyrics, comments and link handlers. Current releases are Kuwo `1.1.9`,
-Kugou `1.1.6`, NetEase `1.1.5`, QQ `1.1.9`, Apple Music `1.0.8`,
+Kugou `1.1.6`, NetEase `1.1.5`, QQ `1.2.0`, Apple Music `1.0.8`,
 Migu `1.0.7`, Bilibili `1.0.5` and Soda `1.0.9`. Stable package IDs are:
 `cc.baka.am`, `cc.baka.wy`, `cc.baka.qq`, `cc.baka.kg`, `cc.baka.kw`,
 `cc.baka.mg`, `cc.baka.bilibili` and `cc.baka.soda`. Their source protocol

@@ -162,7 +162,7 @@ const manifest = {
   sourceId: "qq.v1",
   id: "cc.baka.qq",
   name: "QQ音乐",
-  version: "1.1.9",
+  version: "1.2.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2283,10 +2283,34 @@ function createOperations(sdk) {
     const page = r.cursor == null ? 1 : Number(String(r.cursor).slice(binding.length));
     if (r.cursor != null && (!String(r.cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
     const offset = (page - 1) * size;
+    async function playlistSongs(songs) {
+      const ids = [...new Set(songs.map(x => Number(x.id || x.songid)).filter(id => Number.isSafeInteger(id) && id > 0))];
+      if (!ids.length) return [];
+      const details = new Map();
+      try {
+        const response = await httpPost("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+          comm: {...TRACK_QUALITY_COMM, uin: 0},
+          req: {module:"music.trackInfo.UniformRuleCtrl", method:"CgiGetTrackInfo",
+            param:{types:ids.map(() => 1), ids, ctx:0}},
+        }, {headers, timeout:20000});
+        for (const track of response.data?.req?.data?.tracks || []) {
+          if (track?.id && track.mid) details.set(Number(track.id), track);
+        }
+      } catch (_) { /* Legacy and public rows can already contain metadata. */ }
+      const result = [];
+      for (const song of songs) {
+        const track = details.get(Number(song.id || song.songid)) || song;
+        if (!(track.mid || track.songmid) || !(track.title || track.name || track.songname)) continue;
+        result.push(formatMusicItem({...track, title:track.title || track.name || track.songname,
+          singer:track.singer || [], albumname:track.album?.title || track.album?.name || track.albumname}));
+      }
+      if (!result.length) throw new Error("歌曲详情加载失败，请重试");
+      return result;
+    }
     async function read(path) {
       const url = site(path);
       if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
-      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key,...(path.startsWith("/api/list?") ? {Accept:"application/vnd.lyramesh.track-ids+json"} : {})},responseType:"json",timeoutMs:25000});
       if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
       return response.body.data;
     }
@@ -2311,11 +2335,11 @@ function createOperations(sdk) {
       if (mode === "public" && dir !== "201" && tid !== "0") {
         const data = await getQQPlaylistPage(tid, offset, size);
         total = Number(data.dirinfo.songnum ?? data.totalCnt ?? entity.worksNum);
-        rows = data.songlist.map(x => formatMusicItem({...x, title:x.title || x.name}));
+        rows = await playlistSongs(data.songlist);
       } else {
         const data = await read("/api/list?page=" + page + "&size=" + size + "&dir_id=" + dir + "&tid=" + tid);
         total = Number(data.total);
-        rows = data.list.map(({songInfo: x}) => formatMusicItem({...x, title:x.title || x.name}));
+        rows = await playlistSongs(Array.isArray(data.ids) ? data.ids.map(id => ({id})) : data.list.map(x => x.songInfo));
       }
     }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
