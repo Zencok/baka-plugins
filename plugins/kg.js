@@ -184,7 +184,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.1.6",
+  version: "1.1.7",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1536,7 +1536,15 @@ function createOperations(sdk) {
             }
           }
 
-          detailMap[id] = { hash, qualities };
+          const artist = songData.singername || "";
+          const name = songData.name || "";
+          detailMap[id] = {
+            hash, qualities, artist,
+            title: artist && name.startsWith(artist + " - ") ? name.slice(artist.length + 3) : name,
+            album: songData.albumname, albumId: songData.album_id,
+            artwork: kgImage(songData.info?.image, songData.trans_param?.union_cover),
+            durationMs: songData.info?.duration,
+          };
         });
       }
 
@@ -3309,53 +3317,46 @@ function createOperations(sdk) {
     if (entity && (!String(entity.id).startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(ref))) throw new Error("账号已切换，请刷新歌单");
     const size = Math.min(r.limit || 30,100);
     const binding = prefix + ref + ":" + size + ":";
-    const direct = String(r.cursor || "").startsWith("direct:");
-    const cursor = direct ? r.cursor.slice(7) : r.cursor;
+    const cursor = r.cursor;
     const page = cursor == null ? 1 : Number(String(cursor).slice(binding.length));
     if (cursor != null && (!String(cursor).startsWith(binding) || !Number.isSafeInteger(page) || page < 2 || page > 10000)) throw new Error("Invalid cursor");
     const offset = (page - 1) * size;
     async function read(path) {
       const url = site(path);
       if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
-      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key,...(entity ? {Accept:"application/vnd.lyramesh.track-ids+json"} : {})},responseType:"json",timeoutMs:25000});
       if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
       return response.body.data;
     }
     const sheet = (id,title,artwork,count) => ({type:"sheet",id:prefix + id,title:String(title || "未命名歌单"),
       artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
     let rows, total, more;
-    // Keep the same source for the whole traversal. Only fall back before publishing page one.
-    if (entity && (direct || page === 1) && /^collection_\d+_\d+_\d+_\d+$/.test(ref)) {
-      try {
-        const result = await getKugouCollectionPage(ref, entity, page, size);
-        if (result.total !== Number(entity.worksNum) ||
-            result.musicList.length !== Math.min(size, result.total - offset) ||
-            result.musicList.some(x => !/^[a-f0-9]{32}$/i.test(x.id))) {
-          throw new Error("歌单已更新，请重新打开");
-        }
-        return {items:result.musicList.map(x => ({...x,type:"music"})),total:result.total,
-          nextCursor:result.isEnd ? null : "direct:" + binding + (page + 1),state:"ready"};
-      } catch (error) {
-        if (direct) throw error;
-      }
-    }
     const data = await read("/api/kg/library/playlists?page=" + page + "&size=" + size + (entity ? "&id=" + encodeURIComponent(ref) : ""));
     total = Number(data.total);
     if (!entity) {
       rows = data.items.map(x => sheet(x.playlist_id, x.playlist_name, dailyCover(x.pic), x.total));
     } else {
-      const details = await getBatchMusicDetails(data.items.map(x => String(x.song_id))).catch(() => ({}));
-      rows = data.items.map(x => {
-        const detail = details[String(x.song_id)];
-        const hash = detail?.hash || x.hash;
-        if (!/^[0-9a-f]{32}$/i.test(hash || "")) throw new Error("歌曲信息暂不可用，请重试");
-        const music = formatDailyMusicItem({...x, hash, songname:x.song_name, author_name:x.singer_name,
-          album_audio_id:x.song_id, sizable_cover:x.album_img_large || x.album_img_medium || x.album_img});
+      const songs = Array.isArray(data.ids) ? data.ids.map(song_id => ({song_id})) : data.items;
+      const details = await getBatchMusicDetails(songs.map(x => String(x.song_id)));
+      rows = [];
+      for (const song of songs) {
+        const detail = details[String(song.song_id)];
+        const hash = detail?.hash || song.hash;
+        if (!/^[0-9a-f]{32}$/i.test(hash || "")) continue;
+        const music = formatDailyMusicItem({
+          ...song, hash, album_audio_id:song.song_id,
+          songname:detail?.title || song.song_name, author_name:detail?.artist || song.singer_name,
+          album_name:detail?.album || song.album_name, album_id:detail?.albumId || song.album_id,
+          sizable_cover:detail?.artwork || song.album_img_large || song.album_img_medium || song.album_img,
+        });
+        if (detail?.durationMs > 0) music.duration = Math.floor(detail.durationMs / 1000);
         music.qualities = {...music.qualities, ...detail?.qualities};
         music.sqhash = music.qualities.flac?.hash || music.sqhash;
         music["320hash"] = music.qualities["320k"]?.hash || music["320hash"];
-        return music;
-      });
+        rows.push(music);
+      }
+      if (songs.length && !rows.length) throw new Error("歌曲详情加载失败，请重试");
+      await kgFillMissingImages(rows);
     }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
     const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
