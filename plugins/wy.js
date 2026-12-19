@@ -175,7 +175,7 @@ const manifest = {
   sourceId: "wy.v1",
   id: "cc.baka.wy",
   name: "网易云音乐",
-  version: "1.1.4",
+  version: "1.1.5",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-store",
@@ -2358,7 +2358,9 @@ function createOperations(sdk) {
     async function read(path) {
       const url = site(path);
       if (!url.startsWith("https://")) throw new Error("连接需要 HTTPS");
-      const response = await sdk.http.request({method:"GET",url,headers:{"X-User-Id":key},responseType:"json",timeoutMs:25000});
+      const headers = {"X-User-Id":key};
+      if (entity) headers.Accept = "application/vnd.lyramesh.track-ids+json";
+      const response = await sdk.http.request({method:"GET",url,headers,responseType:"json",timeoutMs:25000});
       if (response.status !== 200 || response.body?.code !== 0) throw new Error("歌单加载失败，请检查连接后重试");
       return response.body.data;
     }
@@ -2366,10 +2368,17 @@ function createOperations(sdk) {
       artwork:artwork || "", ...(count != null ? {worksNum:Number(count)} : {})});
     let rows, total, more;
     const data = await read("/api/wy/library/playlists?page=" + page + "&size=" + size + (entity ? "&id=" + encodeURIComponent(ref) : ""));
-    rows = entity ? data.items.map(x => formatMusicItem(x)) :
-      data.items.map(x => ({...sheet(x.id, x.name, x.coverImgUrl, x.trackCount), subscribed: !!x.subscribed}));
-    if (entity) total = Number(data.total);
-    else more = !!data.more;
+    if (!entity) {
+      rows = data.items.map(x => ({...sheet(x.id, x.name, x.coverImgUrl, x.trackCount), subscribed: !!x.subscribed}));
+      more = !!data.more;
+    } else {
+      // Older sites supply complete songs. Use their IDs with the same local resolver.
+      const ids = data.ids ?? data.items.map(x => x.id);
+      const tracks = await getValidMusicItems(ids, {strict:true, withQuality:true});
+      const byId = new Map(tracks.map(song => [String(song.id), song]));
+      rows = ids.map(id => byId.get(String(id))).filter(Boolean);
+      total = Number(data.total);
+    }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
     const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
     if (more == null) more = offset + size < total;

@@ -16,7 +16,7 @@ const manifest = {
   sourceId: "qq-k.v1",
   id: "cc.baka.qq-k",
   name: "QQ音乐[K]",
-  version: "1.0.5",
+  version: "1.0.6",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -2124,15 +2124,26 @@ function createOperations(sdk) {
       const data = await read("/api/playlists");
       rows = data.playlists.filter(x => x.dir_id === 201 || (x.tid > 0 && x.dir_id > 0));
       if (!rows.some(x => x.dir_id === 201)) rows.unshift({dir_id:201,tid:0,name:"我喜欢"});
-      rows = rows.map(x => sheet(x.dir_id + "_" + x.tid, x.name, x.cover, x.song_num));
+      rows = rows.map(x => {
+        const mode = x.dir_id === 201 || Number(x.dir_show) === 2 ? "self" : "public";
+        return sheet(mode + "_" + x.dir_id + "_" + x.tid, x.name, x.cover, x.song_num);
+      });
       total = rows.length;
       rows = rows.slice(offset, offset + size);
     } else {
-      if (!/^[0-9]+_[0-9]+$/.test(ref)) throw new Error("Invalid playlist");
-      const [dir, tid] = ref.split("_");
-      const data = await read("/api/list?page=" + page + "&size=" + size + "&dir_id=" + dir + "&tid=" + tid);
-      total = Number(data.total);
-      rows = data.list.map(({songInfo: x}) => formatMusicItem({...x, title:x.title || x.name}));
+      const match = /^(?:(self|public)_)?([0-9]+)_([0-9]+)$/.exec(ref);
+      if (!match) throw new Error("Invalid playlist");
+      const [, mode, dir, tid] = match;
+      // Older account sheets have no visibility marker. Keep their authenticated path.
+      if (mode === "public" && dir !== "201" && tid !== "0") {
+        const data = await getQQPlaylistPage(tid, offset, size);
+        total = Number(data.dirinfo.songnum ?? data.totalCnt ?? entity.worksNum);
+        rows = data.songlist.map(x => formatMusicItem({...x, title:x.title || x.name}));
+      } else {
+        const data = await read("/api/list?page=" + page + "&size=" + size + "&dir_id=" + dir + "&tid=" + tid);
+        total = Number(data.total);
+        rows = data.list.map(({songInfo: x}) => formatMusicItem({...x, title:x.title || x.name}));
+      }
     }
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0))) throw new Error("Invalid playlist page");
     const items = entity ? rows.map(x => ({...x,type:"music"})) : rows;
