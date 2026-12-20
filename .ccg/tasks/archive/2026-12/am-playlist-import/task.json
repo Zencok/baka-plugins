@@ -1,0 +1,12 @@
+{
+  "title": "AM V2 歌单导入",
+  "nextAction": "网络可用后复核实网曲目",
+  "id": "am-playlist-import",
+  "complexity": "M",
+  "status": "completed",
+  "currentPhase": "completed",
+  "createdAt": "2026-12-20T09:52:54.4358453Z",
+  "domain": "plugins",
+  "branch": "main",
+  "risk": "medium"
+}
