@@ -9,18 +9,22 @@ const manifest = {
   sourceId: "am.v1",
   id: "cc.baka.am",
   name: "Apple Music",
-  version: "1.0.8",
+  version: "1.0.9",
   userVariables: [
     { key: "storefront", name: "曲库地区", hint: "填写两位地区代码，如 hk、cn、jp、us。留空使用订阅默认地区。" },
   ],
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   description: "Apple Music 音源",
+  hints: {
+    importMusicSheet: ["请在 Apple Music 公开歌单中选择“分享歌单”并复制链接，或输入 pl. 开头的歌单 ID。"],
+  },
   primaryKey: ["id"],
   supportedSearchType: ["music", "album", "artist", "sheet", "lyric"],
   supportedQualities: ["320k", "flac", "hires", "dolby"],
   capabilities: [
     "search",
+    "links.resolve",
     "collections.get",
     "collections.members",
     "discovery.playlistTags",
@@ -142,6 +146,23 @@ function appleRegion(sdk) {
   return value || (typeof AM_STOREFRONT === 'string' && /^[a-z]{2}$/i.test(AM_STOREFRONT)
     ? AM_STOREFRONT.toLowerCase() : 'hk');
 }
+function resolveApplePlaylist({ url, kind }, sdk) {
+  if (kind === 'music') return null;
+  const input = typeof url === 'string' ? url.trim() : '';
+  const match = /^https?:\/\/(?:beta\.)?music\.apple\.com\/(?:([a-z]{2})\/)?playlist\/(?:[^/?#\\\s]+\/)?([^/?#]+)\/?(?:[?#].*)?$/i.exec(input);
+  const id = match ? match[2] : input;
+  if (!/^pl\.[a-zA-Z0-9_-]{1,197}$/.test(id)) {
+    throw new Error('请复制 Apple Music 公开歌单的分享链接，私人资料库链接无法导入');
+  }
+  return { type: 'sheet', id, appleStorefront: match?.[1]?.toLowerCase() || appleRegion(sdk) };
+}
+
+function collectionRegion(entity, sdk) {
+  const region = entity?.appleStorefront;
+  return entity && entityKind(entity) === 'sheet' && typeof region === 'string' && /^[a-z]{2}$/.test(region)
+    ? region : appleRegion(sdk);
+}
+
 function configureAppleMusicDirectProvider(manifest, handlers, sourceCallbacks, storefront = appleRegion()) {
   const qualities = manifest.supportedQualities.slice();
   const appleOrigin = 'https://music.apple.com';
@@ -1010,6 +1031,7 @@ function operations(sdk) {
 }
 
 const handlers = {
+  links: { resolve: async (request, sdk) => resolveApplePlaylist(request, sdk) },
   media: {
     prepare: async ({ entity, quality }) => ({
       protocol: "lx",
@@ -1052,7 +1074,7 @@ function bindPageHandlers() {
       const context = {
         provider: manifest.id,
         version: manifest.version,
-        storefront: appleRegion(sdk),
+        storefront: collectionRegion(entity, sdk),
         source: manifest.srcUrl,
         capability,
         entity: entity
@@ -1113,8 +1135,8 @@ configureAppleMusicDirectProvider(manifest, handlers, appleSourceCallbacks);
 // Each region owns its catalog paths and token, including concurrent requests.
 let alternate;
 const defaults = { ...handlers, media: { ...handlers.media }, lyrics: { ...handlers.lyrics } };
-function regionalHandlers(sdk) {
-  const region = appleRegion(sdk);
+function regionalHandlers(sdk, entity) {
+  const region = collectionRegion(entity, sdk);
   if (region === appleRegion()) return defaults;
   if (alternate?.region !== region) {
     const scoped = { media: { ...defaults.media }, lyrics: { ...defaults.lyrics } };
@@ -1127,7 +1149,7 @@ handlers.search = (request, sdk) => regionalHandlers(sdk).search(request, sdk);
 for (const group of ['collections', 'discovery', 'lyrics']) {
   handlers[group] = {};
   for (const key of Object.keys(defaults[group])) {
-    handlers[group][key] = (request, sdk) => regionalHandlers(sdk)[group][key](request, sdk);
+    handlers[group][key] = (request, sdk) => regionalHandlers(sdk, group === 'collections' ? request.entity : null)[group][key](request, sdk);
   }
 }
 handlers.media.prepare = (request, sdk) => request.qualityDetails === true

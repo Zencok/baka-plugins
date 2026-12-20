@@ -384,7 +384,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
     const am = JSON.parse(response.body).plugins.find(item => /Apple Music/.test(item.name));
     assert.equal(Boolean(am), version === 2);
     if (am) {
-      assert.equal(am.version, '1.0.8');
+      assert.equal(am.version, '1.0.9');
       assert.equal(new URL(am.url).searchParams.get('key'), card);
     }
   }
@@ -409,7 +409,7 @@ test('Linglan Apple appears only in V2 subscriptions and emitted artifacts retai
 test('Both AM sources declare and execute official suggestions independently of the injected source callbacks', async () => {
   for (const source of ['linglan', 'ikun']) {
     const plugin = loadSource(await generated(source), catalogFixture());
-    assert.equal(plugin.manifest.version, '1.0.8');
+    assert.equal(plugin.manifest.version, '1.0.9');
     assert.deepEqual(Array.from(plugin.manifest.supportedQualities), source === 'linglan' ? qualities : ikunQualities);
     assert.deepEqual(Array.from(plugin.manifest.supportedSearchType).sort(), ['album', 'artist', 'lyric', 'music', 'sheet']);
     for (const capability of ['discovery.playlistTags', 'discovery.playlists', 'discovery.charts', 'discovery.searchSuggestions',
@@ -1060,7 +1060,7 @@ for (const sourceName of ['linglan', 'ikun']) test(`${sourceName} actual artifac
     fs.writeFileSync(actual, source);
     const inspected = JSON.parse((await run(probe, [actual], { timeout: 20000 })).stdout.trim());
     assert.equal(inspected.providerId, 'cc.baka.am');
-    assert.equal(inspected.version, '1.0.8');
+    assert.equal(inspected.version, '1.0.9');
     assert.equal(inspected.lean, true);
     // Inspect the exact shipped file above. The diagnostic copy tests business
     // mapping in the native host through loopback HTTP and a plaintext session
