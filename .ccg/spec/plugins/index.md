@@ -138,3 +138,9 @@ fixtures, commit messages and advertised PR references, not just current files
 or complete endpoint strings. Record explicit legacy exceptions without copying
 their values into reports. After history rewriting, obtain push leases from the
 actual remote, not rewritten tracking refs; verify a fresh remote clone afterward.
+
+## Kuwo playlist zones
+
+Kuwo digest 43 zones mix songlists with other entity types and stale links.
+Validate playlist IDs and availability before display. Page by the next
+unexamined card after deduplication, since filtered cards consume positions.

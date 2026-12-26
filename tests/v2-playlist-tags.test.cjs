@@ -138,7 +138,7 @@ for (const id of ids) {
       },
     });
     await plugin.handlers.discovery.playlists({ tag, limit: 3, cursor: null }, sdkFor(id));
-    assert.deepEqual(plain(received), [tag, 1]);
+    assert.deepEqual(plain(received), id === "kw" ? [tag, 1, 3] : [tag, 1]);
   });
 }
 

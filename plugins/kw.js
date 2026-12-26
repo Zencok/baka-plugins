@@ -187,7 +187,7 @@ const manifest = {
   sourceId: "kw.v1",
   id: "cc.baka.kw",
   name: "酷我音乐",
-  version: "1.2.1",
+  version: "1.2.2",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -309,7 +309,7 @@ function pageResult(result, request) {
       end < items.length
         ? pageCursor(state.upstreamPage, end)
         : result.isEnd === false
-          ? pageCursor(state.upstreamPage + 1, 0)
+          ? pageCursor(result.nextZonePosition ?? state.upstreamPage + 1, 0)
           : null,
   };
   const entity = result.sheetItem || result.albumItem || result.artistItem;
@@ -1927,7 +1927,7 @@ function createOperations(sdk) {
   // 老接口 - getlistinfo (兼容旧版，数据不全)
   async function getMusicSheetResponseById(id, page, pagesize = 50) {
     return (
-      await httpGet(`http://nplserver.kuwo.cn/pl.svc`, {
+      await httpGet(`https://nplserver.kuwo.cn/pl.svc`, {
         params: {
           op: "getlistinfo",
           pid: id,
@@ -2174,7 +2174,7 @@ function createOperations(sdk) {
   async function getRecommendSheetTags() {
     const res = (
       await httpGet(
-        `http://wapi.kuwo.cn/api/pc/classify/playlist/getTagList?cmd=rcm_keyword_playlist&user=0&prod=kwplayer_pc_9.0.5.0&vipver=9.0.5.0&source=kwplayer_pc_9.0.5.0&loginUid=0&loginSid=0&appUid=76039576`,
+        `https://wapi.kuwo.cn/api/pc/classify/playlist/getTagList?cmd=rcm_keyword_playlist&user=0&prod=kwplayer_pc_9.0.5.0&vipver=9.0.5.0&source=kwplayer_pc_9.0.5.0&loginUid=0&loginSid=0&appUid=76039576`,
       )
     ).data.data;
     const data = res
@@ -2215,36 +2215,73 @@ function createOperations(sdk) {
     };
   }
 
-  async function getRecommendSheetsByTag(tag, page) {
+  // Zone feeds mix albums, artists and ads with stale playlist links.
+  // Probe one row only for these feeds. Ordinary category pages carry counts.
+  async function zonePlaylists(groups, position, limit) {
+    const seen = new Set();
+    const cards = [];
+    for (const group of groups) {
+      for (const item of group.list || []) {
+        const id = String(item?.id || "");
+        if (!/^[1-9]\d*$/.test(id) || seen.has(id)) continue;
+        if (!item.type && String(item.digest) !== "8") continue;
+        if (item.type && item.type !== "songlist") continue;
+        seen.add(id);
+        cards.push(item);
+      }
+    }
+    const data = [];
+    let failures = 0;
+    // The zone endpoint returns every card at once. Resume at the next
+    // unexamined card, even when some links were removed upstream.
+    let index = position - 1;
+    const target = Math.min(limit, 20);
+    while (index < cards.length && data.length < target) {
+      const slice = cards.slice(index, index + Math.min(4, target - data.length));
+      index += slice.length;
+      const batch = await Promise.all(slice.map(async (item) => {
+        let info;
+        try {
+          info = await getMusicSheetResponseById(item.id, 1, 1);
+        } catch (_) {
+          failures++;
+          return null;
+        }
+        if (String(info?.id) !== String(item.id) || !info.musiclist?.length) return null;
+        return playlistSheetItem({
+          id: item.id,
+          title: info.title || item.name,
+          artist: info.uname || item.uname || "",
+          artwork: item.img || info.pic,
+          playCount: info.listencnt || 0,
+          createUserId: info.uid || 0,
+        }, info.total);
+      }));
+      data.push(...batch.filter(Boolean));
+    }
+    if (!data.length && failures) throw new Error("酷我歌单暂时无法加载，请重试");
+    return { data, isEnd: index >= cards.length, nextZonePosition: index + 1 };
+  }
+
+  async function getRecommendSheetsByTag(tag = {}, page, limit) {
     const pageSize = 20;
     let res;
     if (tag.id) {
-      if (tag.digest === "10000") {
+      if (String(tag.digest) === "10000") {
         res = (
           await httpGet(
-            `http://wapi.kuwo.cn/api/pc/classify/playlist/getTagPlayList?loginUid=0&loginSid=0&appUid=76039576&pn=${
+            `https://wapi.kuwo.cn/api/pc/classify/playlist/getTagPlayList?loginUid=0&loginSid=0&appUid=76039576&pn=${
               page - 1
             }&id=${tag.id}&rn=${pageSize}`,
           )
         ).data.data;
       } else {
-        let digest43Result = (
+        const groups = (
           await httpGet(
-            `http://mobileinterfaces.kuwo.cn/er.s?type=get_pc_qz_data&f=web&id=${tag.id}&prod=pc`,
+            `https://mobileinterfaces.kuwo.cn/er.s?type=get_pc_qz_data&f=web&id=${tag.id}&prod=pc`,
           )
         ).data;
-        const list = digest43Result.reduce((prev, curr) => [...prev, ...(curr.list || [])], []);
-        res = {
-          total: list.length,
-          data: list.map((item) => ({
-            id: item.id,
-            name: item.name,
-            img: item.img,
-            uname: "",
-            listencnt: 0,
-            uid: 0,
-          })),
-        };
+        return zonePlaylists(groups, page, limit);
       }
     } else {
       res = (
@@ -2778,7 +2815,10 @@ const handlers = {
     charts: async (request, sdk) => sliceResult(await operations(sdk).charts(), request),
     playlistTags: async (request, sdk) => tagResult(await operations(sdk).tags(), request),
     playlists: async (request, sdk) =>
-      pageResult(await operations(sdk).playlists(request.tag, pageNumber(request.cursor)), request),
+      pageResult(
+        await operations(sdk).playlists(request.tag, pageNumber(request.cursor), pageLimit(request)),
+        request,
+      ),
     hotSearch: async (request, sdk) => sliceResult(await operations(sdk).hotSearch(), request),
     daily: async (request, sdk) => dailyResult(await operations(sdk).daily(), request),
   },

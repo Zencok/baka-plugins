@@ -1,0 +1,12 @@
+{
+  "title": "修复酷我推荐歌单跳转",
+  "id": "fix-kw-recommendations",
+  "branch": "main",
+  "currentPhase": "completed",
+  "domain": "plugins",
+  "status": "completed",
+  "nextAction": null,
+  "complexity": "M",
+  "risk": "medium",
+  "createdAt": "2026-12-26T02:06:40.0072381Z"
+}

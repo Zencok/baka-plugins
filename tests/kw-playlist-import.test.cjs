@@ -7,7 +7,7 @@ function fixture(format,respond){
  const scope={module:{exports:{}},exports:{},UPDATE_URL:'https://fixture.test/kw.js',URL,Buffer,console:{log(){},error(){}},setTimeout:fn=>fn(),require:name=>name==='axios'?axios:name==='he'?{decode}:name==='buffer'?{Buffer}:{}};
  vm.runInNewContext(fs.readFileSync(format==='v1'?'plugins/v1/kw.js':'plugins/kw.js','utf8'),scope);
  const sdk={settings:{},text:{decodeHtml:decode},bytes:{encode:(v,e='utf8')=>Buffer.from(v,e).toString('hex')},crypto:{randomBytes:n=>'ab'.repeat(n),hash:(a,v)=>crypto.createHash(a).update(Buffer.from(v,'hex')).digest('hex')},log:{error(){},debug(){},warn(){},info(){}},http:{request:async r=>({status:200,headers:{},body:JSON.stringify(await request(r.url))})}};
- return{calls,import:async(input=link)=>{if(format==='v1')return scope.module.exports.importMusicSheet(input);const h=scope.module.exports.handlers,entity=await h.links.resolve({url:input},sdk);let cursor=null,tracks=[],totals=[];do{const p=await h.collections.members({entity,cursor,limit:2},sdk);tracks.push(...p.items);totals.push(p.total);cursor=p.nextCursor;}while(cursor);return{...entity,musicList:tracks,snapshotTotals:totals}}};
+ return{calls,call:(request)=>scope.module.exports.handlers.discovery.playlists(request,sdk),import:async(input=link)=>{if(format==='v1')return scope.module.exports.importMusicSheet(input);const h=scope.module.exports.handlers,entity=await h.links.resolve({url:input},sdk);let cursor=null,tracks=[],totals=[];do{const p=await h.collections.members({entity,cursor,limit:2},sdk);tracks.push(...p.items);totals.push(p.total);cursor=p.nextCursor;}while(cursor);return{...entity,musicList:tracks,snapshotTotals:totals}}};
 }
 const song=id=>({id,name:'Track',artist:'Singer',album:'Album'});
 for(const format of ['v1','v2']){
@@ -43,4 +43,32 @@ for (const format of ['v1','v2']) test(`Kuwo ${format} imports mobile newh5app p
  const f=fixture(format,u=>{assert.equal(u.searchParams.get('pid'),'3735487589');return {id:'3735487589',title:'Mobile playlist',total:1,musiclist:[song('1')]};});
  const result=await f.import('https://m.kuwo.cn/newh5app/playlist_detail/3735487589?t=plantform&from=ar');
  assert.equal(String(result.id),'3735487589');assert.equal(result.musicList.length,1);
+});
+
+test('Kuwo mixed zones keep only matching nonempty playlists and never repeat a zone', async () => {
+  const requests = [];
+  const reply = url => {
+    if (url.hostname === 'mobileinterfaces.kuwo.cn') return [{ list: [
+      { type: 'album', digest: '13', id: '1087' },
+      { type: 'artist', digest: '4', id: '888' },
+      { type: 'ad', id: 'https://example.test' },
+      ...['31', '32', '33', '31', '34'].map(id => ({ type: 'songlist', digest: '8', id, name: id })),
+    ] }];
+    const pid = url.searchParams.get('pid');
+    requests.push(pid);
+    return { id: pid === '32' ? '99' : pid, title: 'List ' + pid,
+      total: pid === '33' ? 0 : 4, musiclist: pid === '33' ? [] : [{ id: 7 }] };
+  };
+  const { call } = fixture('v2', reply);
+  const request = { tag: { id: '211', digest: '43' }, limit: 1 };
+  const first = await call(request);
+  assert.equal(first.items[0].id, '31');
+  assert.equal(first.items[0].title, 'List 31');
+  assert.equal(first.items[0].worksNum, 4);
+  assert.deepEqual(requests, ['31']);
+  assert.ok(first.nextCursor);
+  const last = await call({ ...request, cursor: first.nextCursor });
+  assert.equal(last.items[0].id, '34');
+  assert.deepEqual(requests, ['31', '32', '33', '34']);
+  assert.equal(last.nextCursor, null);
 });
