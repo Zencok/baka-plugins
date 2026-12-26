@@ -184,7 +184,7 @@ const manifest = {
   sourceId: "kg.v1",
   id: "cc.baka.kg",
   name: "酷狗音乐",
-  version: "1.1.9",
+  version: "1.2.0",
   srcUrl: typeof UPDATE_URL === "string" ? UPDATE_URL : "",
   author: "BakaMusic",
   cacheControl: "no-cache",
@@ -1760,6 +1760,14 @@ function createOperations(sdk) {
     };
   }
 
+  const KUGOU_MV_LEVELS = [
+    { key: "le", quality: "480p", height: 480 },
+    { key: "sd", quality: "720p", height: 720 },
+    { key: "hd", quality: "1080p", height: 1080 },
+    { key: "sq", quality: "1080p", height: 1080 },
+    { key: "rq", quality: "4k", height: 2160 },
+  ];
+
   function pickKugouMvStream(mvdata, requestedQuality) {
     const available = getKugouMvStreams(mvdata);
     if (!available.length) return null;
@@ -1791,17 +1799,18 @@ function createOperations(sdk) {
 
   async function getMvSource(musicItem, videoQuality = "1080p") {
     const rawMv = musicItem?.mv;
-    const mvHash =
-      musicItem?.mvHash ||
-      (rawMv && typeof rawMv === "object" ? rawMv.hash || rawMv.mvHash : rawMv);
-    if (!mvHash || !/^[a-f\d]{32}$/i.test(String(mvHash))) return null;
+    const mvHash = [musicItem?.mvHash, rawMv?.hash, rawMv?.mvHash, rawMv]
+      .find(value => /^[a-f\d]{32}$/i.test(String(value)));
+    const mvId = [musicItem?.mvId, musicItem?.mv_id, rawMv?.id, rawMv]
+      .find(value => /^[1-9]\d*$/.test(String(value)));
+    if (!mvHash && !mvId) return null;
 
     try {
       const response = await httpGet("https://m.kugou.com/app/i/mv.php", {
         params: {
           cmd: 100,
           ext: "mp4",
-          hash: String(mvHash),
+          ...(mvHash ? { hash: String(mvHash) } : { id: String(mvId) }),
         },
         headers,
         timeout: 20000,

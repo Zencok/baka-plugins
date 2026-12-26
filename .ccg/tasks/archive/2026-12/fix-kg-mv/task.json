@@ -1,0 +1,12 @@
+{
+  "id": "fix-kg-mv",
+  "title": "修复酷狗 MV 解析",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "plugins",
+  "branch": "main",
+  "status": "completed",
+  "currentPhase": "completed",
+  "nextAction": null,
+  "createdAt": "2026-12-26T09:59:26.503573+08:00"
+}
